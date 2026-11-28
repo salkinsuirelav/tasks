@@ -1565,3 +1565,6 @@ html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight
 .today-main .group-title .eye { margin-left: 0; }
 /* v0.24: Fortschritt nur über der linken Spalte, Kalender rechts über die ganze Höhe */
 .today-main > .daystats { margin-top: 0; }
+/* v0.24.1: Heute – keine Trennlinien neben den Überschriften (wie Sonstiges) */
+.today-main .group-title::after { display: none; }
+.today-main .group-title .eye { margin-left: auto; }
