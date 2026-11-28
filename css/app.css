@@ -1641,3 +1641,16 @@ html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight
   .sidebar-foot .nav-item[href="#settings"] { width: 34px; flex: none; justify-content: center; padding: 0 !important; }
   .sidebar-foot .nav-item[href="#settings"] .lbl { display: none; }
 }
+/* v0.25.1: Finanzen-Kopf – Bereiche als schlichte Text-Tabs neben dem Titel, Ansicht als kleine Symbol-Gruppe, + rechts */
+.fin-area { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; }
+.fin-area button { position: relative; padding: 6px 10px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--muted); background: none; border: 0; }
+.fin-area button:hover { color: var(--text); background: var(--line-soft); }
+.fin-area button.on { color: var(--text); font-weight: 600; }
+.fin-area button.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -3px; height: 2px; border-radius: 2px; background: var(--accent); }
+.fin-head .head-title .fin-area { align-self: center; }
+.fin-head .fin-tabs button { padding: 6px 9px; }
+.fin-head .fin-tabs svg.i { width: 16px; height: 16px; }
+.fin-head .actions { gap: 10px; }
+@media (max-width: 760px) {
+  .fin-area { margin-left: -10px; }
+}

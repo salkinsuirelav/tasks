@@ -173,7 +173,7 @@ export function viewFinance() {
   const pay = [...all, ...loanSubs()]; // Kalender und Übersicht zeigen auch Kreditraten
   const views = [['calendar', 'calendar', 'Kalender'], ['list', 'list', 'Liste'], ['spending', 'chart', 'Ausgaben']];
   const actions = `
-    <div class="tabs fin-tabs">${views.map(([id, ic, l]) => `<button class="${v === id ? 'on' : ''}" data-action="fin-view" data-v="${id}" title="${l}">${icon(ic)}<span class="lbl-long">${l}</span></button>`).join('')}</div>
+    <div class="tabs fin-tabs">${views.map(([id, ic, l]) => `<button class="${v === id ? 'on' : ''}" data-action="fin-view" data-v="${id}" title="${l}" aria-label="${l}">${icon(ic)}</button>`).join('')}</div>
     <button class="btn primary" data-action="new-sub" title="Neues Abo">${icon('plus')}<span class="lbl-long">Abo</span></button>`;
   let body;
   if (!pay.length) body = empty();
@@ -186,7 +186,7 @@ export function viewFinance() {
   return `${head('Finanzen', '', actions, 'fin-head', areaTabs('finance'))}${body}`;
 }
 // Abos | Portfolio direkt neben dem Titel (wie „Subscriptions ⌄“ bei HeroSpace)
-export const areaTabs = (cur) => `<div class="tabs fin-area">${[['finance', 'Abos'], ['finance/loans', 'Kredite'], ['finance/portfolio', 'Portfolio']].map(([h, l]) => `<button class="${cur === h ? 'on' : ''}" data-action="fin-area" data-v="${h}">${l}</button>`).join('')}</div>`;
+export const areaTabs = (cur) => `<div class="fin-area" role="tablist">${[['finance', 'Abos'], ['finance/loans', 'Kredite'], ['finance/portfolio', 'Portfolio']].map(([h, l]) => `<button class="${cur === h ? 'on' : ''}" role="tab" aria-selected="${cur === h}" data-action="fin-area" data-v="${h}">${l}</button>`).join('')}</div>`;
 const grid = (mainHTML, side) => `<div class="fin-grid"><div class="fin-main">${mainHTML}</div><aside class="fin-side panel">${side}</aside></div>`;
 const empty = () => `
   <div class="panel fin-empty">
