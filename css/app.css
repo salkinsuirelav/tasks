@@ -1633,3 +1633,11 @@ html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight
   }
 
 }
+/* v0.25: Seitenleiste – Schrift so groß wie die Tabs (13px), unten nur Zahnrad neben dem Sync-Status */
+@media (min-width: 761px) {
+  html[data-design="hero"] .sidebar .nav-item { font-size: 13px; }
+  .app:not(.nav-collapsed) .sidebar-foot { display: flex !important; flex-direction: row-reverse; align-items: center; gap: 4px; }
+  .app:not(.nav-collapsed) .sidebar-foot .sync-pill { flex: 1; min-width: 0; }
+  .sidebar-foot .nav-item[href="#settings"] { width: 34px; flex: none; justify-content: center; padding: 0 !important; }
+  .sidebar-foot .nav-item[href="#settings"] .lbl { display: none; }
+}
