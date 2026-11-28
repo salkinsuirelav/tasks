@@ -157,6 +157,7 @@ export function viewToday() {
         <div class="meta">${chipProject(t.projectId)}${chipPrio(t.priority)}${t.date < t0 ? chipWhen(t) : ''}${t.repeat ? `<span class="chip">${icon('repeat')}</span>` : ''}${on ? `<button class="chip linkish" data-action="focus" data-id="${t.id}">Fokus</button>` : ''}</div></div>
       <span class="mono tm ${ms || on ? '' : 'faint'}" ${on ? 'data-tick="task"' : ''}>${fmtDur(ms)}</span>
       ${playBtn(t)}
+      <span class="grip" data-grip aria-label="Ziehen zum Verschieben">${icon('grip')}</span>
     </div>`;
   };
   const projSelect = projs.length
@@ -171,10 +172,12 @@ export function viewToday() {
 
   const dur = ui.todayDur || 60;
   const durSeg = `<div class="seg mini dur" title="Geschätzte Dauer der neuen Aufgabe">${[[30, '30m'], [60, '1h'], [90, '1,5h']].map(([v, l]) => `<button class="${v === dur ? 'on' : ''}" data-action="today-dur" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const mob = window.matchMedia('(max-width: 760px)').matches, ent = mob ? '' : ' Enter';
+  const addBtn = (k) => `<button class="cap-add" data-action="today-add" data-for="${k}" aria-label="Aufgabe anlegen">${icon('plus')}</button>`;
   const projCap = projs.length
-    ? `<div class="capture tcap"><input data-add="today-proj" data-key="today-add-p" placeholder="Aufgabe für ein Projekt… Enter" autocomplete="off" enterkeyhint="done">${durSeg}${projSelect}</div>`
+    ? `<div class="capture tcap"><input data-add="today-proj" data-key="today-add-p" placeholder="Aufgabe für ein Projekt…${ent}" autocomplete="off" enterkeyhint="done">${addBtn('today-add-p')}<div class="tcap-opts">${durSeg}${projSelect}</div></div>`
     : `<div class="empty small">Noch kein Projekt. <a href="#projects">Projekt anlegen</a>, dann landen hier deine Projekt-Aufgaben.</div>`;
-  const otherCap = `<div class="capture tcap"><input data-add="today-other" data-key="today-add-o" placeholder="Sonstiges: Einkaufen, Mails, Haushalt… Enter" autocomplete="off" enterkeyhint="done">${durSeg}</div>`;
+  const otherCap = `<div class="capture tcap"><input data-add="today-other" data-key="today-add-o" placeholder="Sonstiges: Einkaufen, Mails, Haushalt…${ent}" autocomplete="off" enterkeyhint="done">${addBtn('today-add-o')}<div class="tcap-opts">${durSeg}</div></div>`;
   const eye = `<button class="icon-btn eye" data-action="toggle-other" title="${st.hideOther ? 'Einblenden' : 'Ausblenden'}">${icon(st.hideOther ? 'eyeOff' : 'eye')}</button>`;
 
   const eyeDone = `<button class="icon-btn eye" data-action="toggle-done" title="${st.hideDone ? 'Erledigte einblenden' : 'Erledigte ausblenden'}">${icon(st.hideDone ? 'eyeOff' : 'eye')}</button>`;
@@ -710,7 +713,7 @@ export function viewSettings() {
     <div class="set-cats" role="tablist">${SET_CATS.map(([v, l, ic]) => `<button class="${v === cat ? 'on' : ''}" data-action="set-cat" data-v="${v}" role="tab">${icon(ic)}<span>${l}</span></button>`).join('')}</div>
     <div class="settings">
       ${panels.filter((x) => x[0] === cat).map((x) => x[1]).join('\n')}
-      <p class="mono muted">Version 0.22.1</p>
+      <p class="mono muted">Version 0.23.0</p>
     </div>`;
 }
 
