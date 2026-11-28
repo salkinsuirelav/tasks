@@ -35,7 +35,7 @@ function renderNav() {
     <div class="brand"><img class="brand-logo" src="favicon.svg" alt=""><span class="txt">Tasks</span>
       <button class="icon-btn collapse-btn" data-action="toggle-nav" title="Seitenleiste ${collapsed ? 'ausklappen' : 'einklappen'} (B)">${icon(collapsed ? 'expand' : 'collapse')}</button></div>
     ${navItems(store.settings).map((n) => `<a class="nav-item ${active(n.href) ? 'active' : ''}" href="${n.href}" title="${n.label}" draggable="true" data-nav="${n.href}">${icon(n.icon)}<span class="lbl">${n.label}</span>${n.href === '#inbox' && M.aiNewCount() ? '<span class="ai-dot" title="Claude ist mit Aufgaben fertig"></span>' : ''}${n.href === '#inbox' && inboxCount ? `<span class="count">${inboxCount}</span>` : ''}</a>`).join('')}
-    <div class="nav-label"><button class="nav-label-t ${projShut ? 'shut' : ''}" data-action="toggle-nav-proj" title="Projekte ${projShut ? 'einblenden' : 'ausblenden'}" aria-expanded="${!projShut}"><span class="txt">Projekte</span>${icon('right', 'chev')}</button> <button class="icon-btn" style="width:24px;height:24px" data-action="new-project" title="Neues Projekt">${icon('plus')}</button></div>
+    <div class="nav-label"><button class="nav-label-t ${projShut ? 'shut' : ''}" data-action="toggle-nav-proj" title="Projekte ${projShut ? 'einblenden' : 'ausblenden'}" aria-expanded="${!projShut}"><span class="txt">Projekte</span>${icon('right', 'chev')}</button></div>
     ${projShut ? '' : M.projects().map((p) => `<a class="nav-item ${view === 'project' && param === p.id ? 'active' : ''}" href="#project/${p.id}" title="${esc(p.name)}">${V.projIcon(p, 16)}<span class="lbl">${esc(p.name)}</span><span class="count">${M.openTasks().filter((t) => t.projectId === p.id).length || ''}</span></a>`).join('')}
     <div class="sidebar-foot">
       <a class="nav-item ${view === 'settings' ? 'active' : ''}" href="#settings" title="Einstellungen">${icon('gear')}<span class="lbl">Einstellungen</span></a>
@@ -64,6 +64,7 @@ const desktop = () => !window.matchMedia('(max-width: 760px)').matches;
 function renderTabs() {
   const on = T.enabled();
   document.documentElement.classList.toggle('has-tabs', on);
+  document.documentElement.classList.toggle('tabs-shown', on && desktop());
   const box = $('#tabstrip');
   const act = T.active();
   document.title = `${tabMeta(act.hash).label} – Tasks`;
@@ -71,6 +72,7 @@ function renderTabs() {
   const tabs = T.list();
   box.innerHTML = `
     <div class="ts-nav">
+      <button class="icon-btn ts-side" data-action="toggle-nav" title="Seitenleiste ${store.settings.navCollapsed ? 'ausklappen' : 'einklappen'} (B)" aria-label="Seitenleiste">${icon(store.settings.navCollapsed ? 'expand' : 'collapse')}</button>
       <button class="icon-btn" data-action="tab-back" title="Zurück" ${T.canBack() ? '' : 'disabled'}>${icon('left')}</button>
       <button class="icon-btn" data-action="tab-fwd" title="Vor" ${T.canFwd() ? '' : 'disabled'}>${icon('right')}</button>
     </div>
@@ -180,7 +182,7 @@ function renderMain() {
     const el = main.querySelector(`[data-key="${key}"]`);
     if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(...sel); } catch {} }
   }
-  renderNav();
+  renderNav();  growAll();
 }
 let sheetShown = null, sheetCloseT;
 const renderSheet = () => {
@@ -199,6 +201,7 @@ const renderSheet = () => {
   if (scroll) $('.sheet-body', root).scrollTop = scroll;
   dragToClose($('.sheet', root));
   sheetShown = t.id;
+  growAll();
 };
 // Sheet auf dem iPhone nach unten wegziehen (wie bei iOS)
 function dragToClose(el) {
@@ -402,6 +405,7 @@ const A = {
   // Heute
   finish: (el) => { const t = store.get('tasks', el.dataset.id); M.finishTask(el.dataset.id); toast('Erledigt ✓', { label: 'Rückgängig', fn: () => M.toggleDone(el.dataset.id) }); if (ui.openTask) renderSheet(); },
   'today-top': (el) => { M.moveInToday(el.dataset.id, 'top'); },
+  'today-add': (el) => { const i = $(`[data-key="${el.dataset.for}"]`); if (i) addTodayFrom(i); },
   'today-dur': (el) => { ui.todayDur = +el.dataset.v; renderMain(); },
   'toggle-other': () => store.saveSettings({ hideOther: !store.settings.hideOther }),
   'toggle-done': () => store.saveSettings({ hideDone: !store.settings.hideDone }),
@@ -971,16 +975,12 @@ document.addEventListener('keydown', (e) => {
     if (ui.modal) A['close-modal'](); else if (ui.openTask) A['close-sheet'](); else if (ui.focusTask) A['close-focus']();
     return;
   }
+  if (noteKey(e)) return;
   if (shortcut(e)) return;
   if (e.key !== 'Enter' || e.isComposing) return;
   if (el.dataset.add) {
     e.preventDefault();
-    if (el.dataset.add === 'today-proj' || el.dataset.add === 'today-other') {
-      const pid = el.dataset.add === 'today-proj' ? ($('#today-proj')?.value || null) : null;
-      const nt = M.addToday(el.value, { projectId: pid, duration: ui.todayDur || 60 }, 'bottom');
-      if (nt) { el.value = ''; flash(nt.id); renderMain(); }
-      return;
-    }
+    if (el.dataset.add === 'today-proj' || el.dataset.add === 'today-other') return addTodayFrom(el);
     const extra = el.dataset.add === 'today' ? { date: today() } : el.dataset.add === 'day' ? { date: el.dataset.date } : el.dataset.add === 'project' ? { projectId: el.dataset.project } : {};
     const nt = M.addTask(el.value, extra);
     if (nt) { el.value = ''; flash(nt.id); renderMain(); }
@@ -996,6 +996,46 @@ document.addEventListener('keydown', (e) => {
   else if (el.closest('.fin-modal') && el.tagName === 'INPUT' && el.type !== 'checkbox') A['save-sub']();
   else if (el.id === 'ai-reply') A['ai-reply']($('[data-action="ai-reply"]'));
 });
+
+// Heute: neue Aufgabe aus dem Eingabefeld (Enter oder +-Knopf auf dem iPhone)
+function addTodayFrom(el) {
+  const pid = el.dataset.add === 'today-proj' ? ($('#today-proj')?.value || null) : null;
+  const nt = M.addToday(el.value, { projectId: pid, duration: ui.todayDur || 60 }, 'bottom');
+  if (!nt) { el.focus(); return; }
+  const key = el.dataset.key, kb = document.activeElement === el;
+  el.value = ''; flash(nt.id); renderMain();
+  if (kb) document.querySelector(`[data-key="${key}"]`)?.focus(); // Tastatur bleibt offen für die nächste Aufgabe
+}
+
+// ---------- Notizen: wachsen mit, „- “ wird zum Aufzählungspunkt ----------
+const NOTE_SEL = 'textarea[data-field="notes"], textarea[data-pfield="notes"], #p-notes';
+const grow = (el) => { const y = main.scrollTop, sb = el.closest('.sheet-body'), sy = sb?.scrollTop; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; main.scrollTop = y; if (sb) sb.scrollTop = sy; };
+const growAll = () => requestAnimationFrame(() => document.querySelectorAll(NOTE_SEL).forEach(grow));
+function noteKey(e) {
+  const el = e.target;
+  if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || !el.matches?.(NOTE_SEL)) return false;
+  const a = el.selectionStart, ls = el.value.lastIndexOf('\n', a - 1) + 1, line = el.value.slice(ls, a);
+  const m = line.match(/^(\s*)(•|-|\*|(\d+)[.)])\s(.*)$/);
+  if (!m || el.selectionEnd !== a) return false;
+  e.preventDefault();
+  if (!m[4].trim()) { el.setRangeText('', ls, a, 'end'); } // leerer Punkt: Liste beenden
+  else {
+    const mark = m[3] ? `${+m[3] + 1}${m[2].slice(-1)}` : m[2];
+    el.setRangeText(`\n${m[1]}${mark} `, a, a, 'end');
+  }
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+function noteInput(e) {
+  const el = e.target;
+  if (!el.matches?.(NOTE_SEL)) return;
+  if (e.inputType === 'insertText' && e.data === ' ') {
+    const a = el.selectionStart, ls = el.value.lastIndexOf('\n', a - 1) + 1;
+    const m = el.value.slice(ls, a).match(/^(\s*)[-*] $/);
+    if (m) el.setRangeText(`${m[1]}• `, ls, a, 'end');
+  }
+  grow(el);
+}
 
 // ---------- Tastenkürzel ----------
 const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -1122,6 +1162,7 @@ const saveProjectField = debounce((id, k, v) => store.patch('projects', id, { [k
 
 document.addEventListener('input', (e) => {
   const el = e.target;
+  noteInput(e);
   if (el.id === 'slot-title' && ui.modal) ui.modal.title = el.value;
   if (el.closest?.('.compose')) Ml.composeInput(el);
   if (el.closest?.('.loan-modal') && !/^lx-/.test(el.id) && Lo.isLoanModal(ui.modal)) Lo.updatePreview(ui.modal);
@@ -1462,4 +1503,45 @@ window.addEventListener('blur', closeCtx);
   document.addEventListener('touchend', end);
   document.addEventListener('touchcancel', end);
   document.addEventListener('click', (e) => { if (swallow && e.target.closest?.('.m-row')) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+// ---------- Heute am iPhone: Aufgaben am Griff (≡) verschieben ----------
+// Finger auf den Griff, ziehen: die Karte wandert mit, ein blauer Balken zeigt, wo sie landet.
+{
+  let dr = null;
+  const end = (ok) => {
+    if (!dr) return;
+    const { card, line, before } = dr;
+    card.classList.remove('lifting'); card.style.transform = '';
+    line.remove(); dr = null;
+    document.documentElement.classList.remove('reordering');
+    if (ok && before !== undefined) M.moveBefore(card.dataset.id, before);
+  };
+  document.addEventListener('touchstart', (e) => {
+    const g = e.target.closest?.('[data-grip]');
+    if (!g || e.touches.length !== 1) return;
+    const card = g.closest('.tcard'), list = card?.parentElement;
+    if (!card || !list) return;
+    const line = document.createElement('div'); line.className = 'drop-line t-drop';
+    dr = { card, list, line, y0: e.touches[0].clientY, s0: main.scrollTop, before: undefined };
+    card.classList.add('lifting');
+    document.documentElement.classList.add('reordering');
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!dr) return;
+    e.preventDefault(); // Seite nicht scrollen, solange eine Karte hängt
+    const y = e.touches[0].clientY;
+    dr.card.style.transform = `translateY(${y - dr.y0 + main.scrollTop - dr.s0}px)`;
+    const r = main.getBoundingClientRect(); // am Rand: Seite langsam mitscrollen
+    if (y < r.top + 70) main.scrollTop -= 8; else if (y > r.bottom - 120) main.scrollTop += 8;
+    const cards = [...dr.list.querySelectorAll('.tcard')].filter((c) => c !== dr.card);
+    const b = cards.find((c) => { const q = c.getBoundingClientRect(); return y < q.top + q.height / 2; }) || null;
+    dr.before = b ? b.dataset.id : null;
+    if (b) b.before(dr.line); else dr.list.appendChild(dr.line);
+    const same = (b ? b.previousElementSibling === dr.card || b.previousElementSibling?.previousElementSibling === dr.card && b.previousElementSibling === dr.line : dr.card.nextElementSibling === dr.line && !dr.line.nextElementSibling);
+    dr.line.style.opacity = same ? '0' : '';
+  }, { passive: false });
+  document.addEventListener('touchend', () => end(true));
+  document.addEventListener('touchcancel', () => end(false));
+  document.addEventListener('click', (e) => { if (e.target.closest?.('[data-grip]')) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
