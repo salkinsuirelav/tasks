@@ -1547,3 +1547,20 @@ window.addEventListener('blur', closeCtx);
   document.addEventListener('touchcancel', () => end(false));
   document.addEventListener('click', (e) => { if (e.target.closest?.('[data-grip]')) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
+
+// ---------- Mac: Seitenleiste breiter/schmaler ziehen (pro Gerät gemerkt, Doppelklick = Standard) ----------
+{
+  const KEY = 'taskapp-sidew', MIN = 184, MAX = 340, DEF = 224;
+  const set = (w) => document.documentElement.style.setProperty('--side-w', `${Math.round(Math.min(MAX, Math.max(MIN, w)))}px`);
+  try { const w = +localStorage.getItem(KEY); if (w) set(w); } catch {}
+  const h = document.getElementById('side-resize');
+  let on = false;
+  h?.addEventListener('pointerdown', (e) => { on = true; h.setPointerCapture(e.pointerId); document.documentElement.classList.add('side-dragging'); e.preventDefault(); });
+  h?.addEventListener('pointermove', (e) => { if (on) set(e.clientX); });
+  const stop = () => {
+    if (!on) return; on = false; document.documentElement.classList.remove('side-dragging');
+    try { localStorage.setItem(KEY, parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side-w'), 10) || DEF); } catch {}
+  };
+  h?.addEventListener('pointerup', stop); h?.addEventListener('pointercancel', stop);
+  h?.addEventListener('dblclick', () => { document.documentElement.style.removeProperty('--side-w'); try { localStorage.removeItem(KEY); } catch {} });
+}

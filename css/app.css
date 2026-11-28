@@ -67,7 +67,7 @@ textarea { resize: vertical; min-height: 110px; }
 svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ===== Layout ===== */
-.app { display: grid; grid-template-columns: 248px 1fr; height: 100dvh; }
+.app { display: grid; grid-template-columns: var(--side-w, 224px) 1fr; height: 100dvh; }
 .sidebar {
   background: var(--panel); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
   padding-top: max(18px, env(safe-area-inset-top));
@@ -1568,3 +1568,76 @@ html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight
 /* v0.24.1: Heute – keine Trennlinien neben den Überschriften (wie Sonstiges) */
 .today-main .group-title::after { display: none; }
 .today-main .group-title .eye { margin-left: auto; }
+
+/* ===================================================================
+   v0.25: Mac – Seitenleiste + Tab-Leiste im Glas-Look (wie HeroSpace), Inhalt als Karte; Seitenleiste ziehbar
+   =================================================================== */
+.side-resize { display: none; }
+@media (min-width: 761px) {
+  .side-resize { display: block; position: fixed; top: 0; bottom: 0; left: calc(var(--side-w, 224px) - 4px); width: 8px; z-index: 40; cursor: col-resize; }
+  .side-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity .15s; }
+  .side-resize:hover::after, html.side-dragging .side-resize::after { opacity: .5; }
+  html.side-dragging, html.side-dragging * { cursor: col-resize !important; user-select: none !important; }
+  html.side-dragging .app { transition: none; }
+  .app.nav-collapsed ~ .side-resize { display: none; }
+
+  html[data-design="hero"] {
+    --glass-wash: rgba(255,255,255,.42);
+    --glass-bg:
+      radial-gradient(60% 70% at 0% 0%, #8fd3f4 0%, transparent 70%),
+      radial-gradient(55% 60% at 100% 0%, #f7c6d9 0%, transparent 70%),
+      radial-gradient(60% 70% at 0% 100%, #f9b98a 0%, transparent 70%),
+      radial-gradient(60% 70% at 100% 100%, #fbd38d 0%, transparent 70%),
+      #f3e4ee;
+    --glass-item: rgba(255,255,255,.55);
+    --glass-item-hover: rgba(255,255,255,.35);
+  }
+  html[data-design="hero"][data-theme="dark"] {
+    --glass-wash: rgba(10,10,14,.55);
+    --glass-bg:
+      radial-gradient(60% 70% at 0% 0%, #1e3a5f 0%, transparent 70%),
+      radial-gradient(55% 60% at 100% 0%, #4a1f45 0%, transparent 70%),
+      radial-gradient(60% 70% at 0% 100%, #5a2a14 0%, transparent 70%),
+      radial-gradient(60% 70% at 100% 100%, #3b2a10 0%, transparent 70%),
+      #121218;
+    --glass-item: rgba(255,255,255,.12);
+    --glass-item-hover: rgba(255,255,255,.07);
+  }
+  html[data-design="hero"] body { background: linear-gradient(var(--glass-wash), var(--glass-wash)), var(--glass-bg); background-attachment: fixed; }
+  html[data-design="hero"] .app { background: transparent; }
+  html[data-design="hero"] .sidebar { background: transparent !important; box-shadow: none !important; }
+  html[data-design="hero"] .nav-item:hover { background: var(--glass-item-hover); }
+  html[data-design="hero"] .nav-item.active { background: var(--glass-item); }
+  html[data-design="hero"] .work { padding: 0 10px 10px 0; background: transparent; }
+  html[data-design="hero"]:not(.tabs-shown) .work { padding-top: 10px; }
+  html[data-design="hero"] .work > main {
+    background: var(--h-bg); border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.08);
+  }
+  html[data-design="hero"] .ts-tab:not(.on):hover, html[data-design="hero"] :is(.ts-nav .icon-btn, .ts-add):hover:not(:disabled) { background: var(--glass-item-hover); }
+  html[data-design="hero"] .ts-tab { color: var(--text); }
+  html[data-design="hero"] .ts-tab:not(.on) { opacity: .8; }
+  html[data-design="hero"] :is(.ts-nav .icon-btn, .ts-add) { color: var(--text); }
+}
+@media (min-width: 761px) and (prefers-color-scheme: dark) {
+  html[data-design="hero"]:not([data-theme="light"]) {
+    --glass-wash: rgba(10,10,14,.55);
+    --glass-bg:
+      radial-gradient(60% 70% at 0% 0%, #1e3a5f 0%, transparent 70%),
+      radial-gradient(55% 60% at 100% 0%, #4a1f45 0%, transparent 70%),
+      radial-gradient(60% 70% at 0% 100%, #5a2a14 0%, transparent 70%),
+      radial-gradient(60% 70% at 100% 100%, #3b2a10 0%, transparent 70%),
+      #121218;
+    --glass-item: rgba(255,255,255,.12);
+    --glass-item-hover: rgba(255,255,255,.07);
+  }
+
+}
+/* v0.25: Seitenleiste – Schrift so groß wie die Tabs (13px), unten nur Zahnrad neben dem Sync-Status */
+@media (min-width: 761px) {
+  html[data-design="hero"] .sidebar .nav-item { font-size: 13px; }
+  .app:not(.nav-collapsed) .sidebar-foot { display: flex !important; flex-direction: row-reverse; align-items: center; gap: 4px; }
+  .app:not(.nav-collapsed) .sidebar-foot .sync-pill { flex: 1; min-width: 0; }
+  .sidebar-foot .nav-item[href="#settings"] { width: 34px; flex: none; justify-content: center; padding: 0 !important; }
+  .sidebar-foot .nav-item[href="#settings"] .lbl { display: none; }
+}
