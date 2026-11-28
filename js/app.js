@@ -408,6 +408,7 @@ const A = {
   'today-add': (el) => { const i = $(`[data-key="${el.dataset.for}"]`); if (i) addTodayFrom(i); },
   'today-dur': (el) => { ui.todayDur = +el.dataset.v; renderMain(); },
   'toggle-other': () => store.saveSettings({ hideOther: !store.settings.hideOther }),
+  'toggle-apps': () => store.saveSettings({ hideApps: !store.settings.hideApps }),
   'toggle-done': () => store.saveSettings({ hideDone: !store.settings.hideDone }),
   'card-field': (el) => { const f = V.cardFields(); store.saveSettings({ cardFields: { ...f, [el.dataset.k]: !f[el.dataset.k] } }); },
   'pull-today': (el) => { ui.pullOpen = true; store.patch('tasks', el.dataset.id, { date: today(), order: Date.now() }); },

@@ -180,6 +180,7 @@ export function viewToday() {
   const otherCap = `<div class="capture tcap"><input data-add="today-other" data-key="today-add-o" placeholder="Sonstiges: Einkaufen, Mails, Haushalt…${ent}" autocomplete="off" enterkeyhint="done">${addBtn('today-add-o')}<div class="tcap-opts">${durSeg}</div></div>`;
   const eye = `<button class="icon-btn eye" data-action="toggle-other" title="${st.hideOther ? 'Einblenden' : 'Ausblenden'}">${icon(st.hideOther ? 'eyeOff' : 'eye')}</button>`;
 
+  const eyeApps = `<button class="icon-btn eye" data-action="toggle-apps" title="${st.hideApps ? 'Termine einblenden' : 'Termine ausblenden'}">${icon(st.hideApps ? 'eyeOff' : 'eye')}</button>`;
   const eyeDone = `<button class="icon-btn eye" data-action="toggle-done" title="${st.hideDone ? 'Erledigte einblenden' : 'Erledigte ausblenden'}">${icon(st.hideDone ? 'eyeOff' : 'eye')}</button>`;
 
   // Läuft ein Timer für etwas, das nicht in der Liste steht (z. B. aus der Inbox gestartet)?
@@ -214,7 +215,7 @@ export function viewToday() {
         ${st.hideOther
           ? section('Sonstiges', [], `<div class="empty small">${other.length ? `${other.length} ausgeblendet` : 'Ausgeblendet'}</div>`, eye, other.length)
           : section('Sonstiges', other, otherCap, eye)}
-        ${apps.length ? `<div class="group-title">Termine heute</div><div class="list">${apps.map((t) => `<div class="row ${t.status === 'done' ? 'done' : ''}" data-action="open-task" data-id="${t.id}"><span class="mono" style="min-width:48px">${t.time}</span><div class="title"><span class="t">${esc(t.title)}</span></div>${playBtn(t)}</div>`).join('')}</div>` : ''}
+        ${apps.length ? `<div class="group-title">Termine heute <span class="mono">${apps.length}</span>${eyeApps}</div>${st.hideApps ? '' : `<div class="list">${apps.map((t) => `<div class="row ${t.status === 'done' ? 'done' : ''}" data-action="open-task" data-id="${t.id}"><span class="mono" style="min-width:48px">${t.time}</span><div class="title"><span class="t">${esc(t.title)}</span></div>${playBtn(t)}</div>`).join('')}</div>`}` : ''}
         ${done.length ? `<div class="group-title">Erledigt heute <span class="mono">${done.length}</span>${eyeDone}</div>${st.hideDone ? '' : `<div class="list">${done.map(doneRow).join('')}</div>`}` : ''}
         ${inbox.length ? `<details class="pull" ${ui.pullOpen ? 'open' : ''}><summary class="group-title">Ohne Datum <span class="mono">${inbox.length}</span></summary>
           <div class="list">${inbox.map((t) => `<div class="row" data-action="open-task" data-id="${t.id}"><div class="title"><span class="t">${esc(t.title)}</span><div class="meta">${chips(t)}</div></div>
@@ -713,7 +714,7 @@ export function viewSettings() {
     <div class="set-cats" role="tablist">${SET_CATS.map(([v, l, ic]) => `<button class="${v === cat ? 'on' : ''}" data-action="set-cat" data-v="${v}" role="tab">${icon(ic)}<span>${l}</span></button>`).join('')}</div>
     <div class="settings">
       ${panels.filter((x) => x[0] === cat).map((x) => x[1]).join('\n')}
-      <p class="mono muted">Version 0.23.1</p>
+      <p class="mono muted">Version 0.23.2</p>
     </div>`;
 }
 

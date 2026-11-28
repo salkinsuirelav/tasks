@@ -1559,3 +1559,7 @@ html[data-design="hero"].tabs-shown .head { padding-left: 32px; }
   .tlist .t-drop { margin: -2px 6px; }
   .tcard .meta .chip { max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; }
 }
+/* v0.23.2: Heute – alle Abschnitts-Überschriften gleich groß (Termine, Erledigt, Ohne Datum wie Sonstiges) */
+.today-main .group-title { font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; margin: 24px 2px 8px; }
+html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; }
+.today-main .group-title .eye { margin-left: 0; }
