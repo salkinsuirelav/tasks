@@ -1654,3 +1654,11 @@ html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight
 @media (max-width: 760px) {
   .fin-area { margin-left: -10px; }
 }
+/* v0.25.2: Mac – Seitentitel mittig zwischen Kartenoberkante und Inhalt (oben = unten) */
+@media (min-width: 761px) {
+  html[data-design="hero"] main .head { height: 80px; padding-top: 16px; }
+  html.has-tabs[data-design="hero"] main .head { height: 72px; padding-top: 16px; }
+  html[data-design="hero"] .today-log { top: 80px; }
+  html.has-tabs[data-design="hero"] .today-log { top: 72px; }
+  html.has-tabs[data-design="hero"] .fin-side { top: 88px; }
+}
