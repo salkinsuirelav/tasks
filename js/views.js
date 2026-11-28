@@ -207,9 +207,9 @@ export function viewToday() {
 
   return `
     ${head('Heute', `${longDate(t0)} · ${done.length} erledigt`)}
-    ${statsBar}
     <div class="today-grid">
       <div class="today-main" data-drop-today="1">
+        ${statsBar}
         ${liveExtra}
         ${section('Projekt-Aufgaben', withProj, projCap)}
         ${st.hideOther
@@ -714,7 +714,7 @@ export function viewSettings() {
     <div class="set-cats" role="tablist">${SET_CATS.map(([v, l, ic]) => `<button class="${v === cat ? 'on' : ''}" data-action="set-cat" data-v="${v}" role="tab">${icon(ic)}<span>${l}</span></button>`).join('')}</div>
     <div class="settings">
       ${panels.filter((x) => x[0] === cat).map((x) => x[1]).join('\n')}
-      <p class="mono muted">Version 0.23.2</p>
+      <p class="mono muted">Version 0.24.0</p>
     </div>`;
 }
 
