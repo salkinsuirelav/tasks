@@ -150,8 +150,9 @@ function renderMain() {
   // Kalender-Kasten auf Heute: Höhe in ganzen Stunden, damit keine Uhrzeit halb abgeschnitten ist
   const mini = $('.cal-grid.mini');
   if (mini) {
-    const k = window.matchMedia('(max-width: 1000px)').matches ? 7 : Math.max(5, Math.floor((window.innerHeight - mini.getBoundingClientRect().top - 20) / HOUR));
-    mini.style.height = `${k * HOUR}px`;
+    // Mac: bis knapp an den unteren Fensterrand (Kalender über die ganze Höhe), iPhone/schmal: 7 Stunden
+    const small = window.matchMedia('(max-width: 1000px)').matches;
+    mini.style.height = small ? `${7 * HOUR}px` : `${Math.max(5 * HOUR, Math.floor(window.innerHeight - mini.getBoundingClientRect().top - 24))}px`;
   }
 
   if (view === lastView) {

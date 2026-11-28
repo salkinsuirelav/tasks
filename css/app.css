@@ -1563,3 +1563,5 @@ html[data-design="hero"].tabs-shown .head { padding-left: 32px; }
 .today-main .group-title { font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; margin: 24px 2px 8px; }
 html[data-design="hero"] .today-main .group-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; }
 .today-main .group-title .eye { margin-left: 0; }
+/* v0.24: Fortschritt nur über der linken Spalte, Kalender rechts über die ganze Höhe */
+.today-main > .daystats { margin-top: 0; }
