@@ -12,10 +12,11 @@ Kleine Menüleisten-App (Swift, kein Xcode-Projekt nötig).
 - Beim ersten Start wird dein jetziges Dock gesichert („Original-Dock wiederherstellen“).
 
 **App-/Fenster-Switcher** (ersetzt `⌘Tab` bzw. AltTab)
-- Liste statt Vorschaubilder: schnell, braucht **keine Bildschirmaufnahme**-Freigabe.
+- Liste links, **große Live-Vorschau** des gewählten Fensters rechts (braucht „Screen & System Audio Recording“; ohne läuft alles außer der Vorschau).
+- Fenster auf anderen Bildschirmen (z. B. iPad über Sidecar) sind markiert.
 - Zeigt **Fenster** (mit Titel), nicht nur Apps; zuletzt benutzte zuerst.
 - **Tippen zum Suchen**, während `⌘` gehalten wird (`tv` → TradingView).
-- `1`–`9` springt direkt, Pfeile/Tab/Shift+Tab wählen, `Esc` bricht ab.
+- `1`–`9` und `0` (=10) springen sofort zum Fenster, Pfeile/Tab/Shift+Tab wählen, `Esc` bricht ab.
 - **Modus-bewusst**: Apps des aktiven Modus zuerst (oder nur diese).
 
 ## Installieren

@@ -212,9 +212,10 @@ private struct SwitcherTab: View {
                 Toggle("Apps ohne offenes Fenster anzeigen", isOn: $store.config.switcher.showWindowless)
                 Toggle("Apps des aktiven Modus zuerst", isOn: $store.config.switcher.modeAppsFirst)
                 Toggle("Nur Apps des aktiven Modus", isOn: $store.config.switcher.onlyModeApps)
+                Toggle("Große Vorschau des gewählten Fensters", isOn: $store.config.switcher.showPreview)
             }
             Section("Bedienung") {
-                Text("Halten + Tab: nächstes Fenster · Shift: zurück · Pfeile: wählen\nTippen: suchen (z. B. „tv“ → TradingView) · 1–9: direkt springen · Esc: abbrechen")
+                Text("Halten + Tab: nächstes Fenster · Shift: zurück · Pfeile: wählen\nTippen: suchen (z. B. „tv“ → TradingView) · 1–9 und 0: direkt springen · Esc: abbrechen")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section("Rechte") {
@@ -225,6 +226,17 @@ private struct SwitcherTab: View {
                     Spacer()
                     Button("Systemeinstellungen öffnen") { Permissions.openAccessibility() }
                     Button("Neu prüfen") { ui.trusted = AXIsProcessTrusted(); Switcher.shared.start() }
+                }
+                HStack {
+                    let rec = CGPreflightScreenCaptureAccess()
+                    Image(systemName: rec ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(rec ? .green : .orange)
+                    Text(rec ? "Bildschirmaufnahme freigegeben (Vorschau)" : "Bildschirmaufnahme fehlt: keine Vorschau")
+                    Spacer()
+                    Button("Freigabe anfragen") {
+                        _ = CGRequestScreenCaptureAccess()
+                        Permissions.openScreenRecording()
+                    }
                 }
             }
         }
@@ -278,6 +290,12 @@ private struct GeneralTab: View {
 enum Permissions {
     static func openAccessibility() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    static func openScreenRecording() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
             NSWorkspace.shared.open(url)
         }
     }
