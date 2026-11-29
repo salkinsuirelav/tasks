@@ -33,8 +33,15 @@ struct Mode: Codable, Hashable, Identifiable {
     var autohide: AutohideSetting = .unchanged
     /// Name eines Apple-Kurzbefehls, der beim Wechsel läuft (z. B. Fokus „Trading“ an).
     var shortcutName: String = ""
-    /// Nur angeheftete Apps im Dock zeigen, laufende Apps ausblenden (Dock-Einstellung static-only).
-    var onlyPinned: Bool = false
+    /// Alle anderen Apps beim Wechsel beenden (normal, mit Speichern-Dialog). Nur so verschwinden sie aus dem Dock.
+    var quitOthers: Bool = false
+    /// Apps, die beim Beenden nie angefasst werden (zusätzlich zu den Modus-Apps, Finder und Modus).
+    var keepRunning: [DockApp] = []
+
+    static var defaultKeep: [DockApp] {
+        ["/Applications/Claude.app"].filter { FileManager.default.fileExists(atPath: $0) }
+            .map { DockApp(path: $0, name: ($0 as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: "")) }
+    }
 
     init(name: String, symbol: String, apps: [DockApp]) {
         self.name = name
@@ -52,7 +59,10 @@ struct Mode: Codable, Hashable, Identifiable {
         hideOthers = try c.decodeIfPresent(Bool.self, forKey: .hideOthers) ?? false
         autohide = try c.decodeIfPresent(AutohideSetting.self, forKey: .autohide) ?? .unchanged
         shortcutName = try c.decodeIfPresent(String.self, forKey: .shortcutName) ?? ""
-        onlyPinned = try c.decodeIfPresent(Bool.self, forKey: .onlyPinned) ?? (name == "Trading")
+        // Trading: beim ersten Laden mit 0.1.3 andere Apps beenden, Claude bleibt offen.
+        quitOthers = try c.decodeIfPresent(Bool.self, forKey: .quitOthers) ?? (name == "Trading")
+        keepRunning = try c.decodeIfPresent([DockApp].self, forKey: .keepRunning)
+            ?? (name == "Trading" ? Mode.defaultKeep : [])
     }
 }
 

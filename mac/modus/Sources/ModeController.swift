@@ -16,7 +16,7 @@ final class ModeController {
         }
         store.config.activeModeID = mode.id
 
-        DockController.apply(apps: mode.apps, autohide: mode.autohide, onlyPinned: mode.onlyPinned)
+        DockController.apply(apps: mode.apps, autohide: mode.autohide)
 
         if mode.launchApps {
             let cfg = NSWorkspace.OpenConfiguration()
@@ -27,7 +27,17 @@ final class ModeController {
             }
         }
 
-        if mode.hideOthers {
+        if mode.quitOthers {
+            let keep = Set((mode.apps + mode.keepRunning).map { $0.path })
+            for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                guard let path = app.bundleURL?.path else { continue }
+                if keep.contains(path) || app.bundleIdentifier == "com.apple.finder" { continue }
+                if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { continue }
+                // Normales Beenden wie ⌘Q: Apps mit ungesicherten Änderungen fragen nach.
+                let ok = app.terminate()
+                Log.write("Beende \(app.localizedName ?? path) → \(ok)")
+            }
+        } else if mode.hideOthers {
             let keep = Set(mode.apps.map { $0.path })
             for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
                 guard let path = app.bundleURL?.path else { continue }
