@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import ApplicationServices
 import ScreenCaptureKit
+import ImageIO
 
 // MARK: - Datenmodell
 
@@ -132,7 +133,7 @@ enum WindowCollector {
         return unsafeBitCast(s, to: GetWindowFn.self)
     }()
 
-    private static func windowID(_ w: AXUIElement) -> CGWindowID? {
+    static func windowID(_ w: AXUIElement) -> CGWindowID? {
         guard let f = getWindowFn else { return nil }
         var id: CGWindowID = 0
         return f(w, &id) == .success && id != 0 ? id : nil
@@ -511,6 +512,14 @@ final class Switcher {
     /// Vorschaubilder holen: zuerst das gewählte Fenster, dann der Rest.
     private func loadPreviews() {
         let selectedID = model.selected?.windowID
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        // Mit Stage Manager liefert macOS Fenster aus der Seitenleiste gekippt und winzig.
+        // Live nur, was sicher „normal“ auf einem Bildschirm liegt; sonst das scharfe Bild von der letzten Benutzung.
+        var trusted: [CGWindowID: Bool] = [:]
+        for it in model.all {
+            guard let id = it.windowID else { continue }
+            trusted[id] = !PreviewCache.stageManagerOn || it.app.processIdentifier == frontPID || it.screenName != nil
+        }
         let ids = model.all.compactMap { $0.minimized ? nil : $0.windowID }
         let ordered = (selectedID.map { [$0] } ?? []) + ids.filter { $0 != selectedID }
         Task { @MainActor in
@@ -519,7 +528,7 @@ final class Switcher {
             guard ok else { return }
             for id in ordered.prefix(24) {
                 guard self.isOpen else { return }
-                if let img = await PreviewCache.shared.capture(id) {
+                if let img = await PreviewCache.shared.capture(id, live: trusted[id] ?? true) {
                     self.model.previews[id] = img
                 }
             }
@@ -609,7 +618,43 @@ final class PreviewCache {
         return true
     }
 
-    func capture(_ id: CGWindowID) async -> NSImage? {
+    static var stageManagerOn: Bool {
+        (CFPreferencesCopyAppValue("GloballyEnabled" as CFString, "com.apple.WindowManager" as CFString) as? Bool) ?? false
+    }
+
+    /// Nimmt das aktive Fenster der vordersten App scharf auf (läuft im Hintergrund alle paar Sekunden
+    /// und nach jedem App-Wechsel). Das ist die Quelle für Fenster, die Stage Manager gerade kippt.
+    func captureFocused() async {
+        guard lastOK != false, Store.shared.config.switcher.showPreview, !Switcher.shared.isOpen,
+              let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        let appEl = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(appEl, 0.15)
+        guard let raw = WindowCollector.attr(appEl, kAXFocusedWindowAttribute),
+              CFGetTypeID(raw) == AXUIElementGetTypeID(),
+              let id = WindowCollector.windowID(raw as! AXUIElement) else { return }
+        if windows[id] == nil { await refreshContent() }
+        _ = await capture(id, live: true)
+    }
+
+    private var timer: Timer?
+    func startBackground() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { _ in
+            Task { @MainActor in await PreviewCache.shared.captureFocused() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { _ in
+            // Kurz warten, bis die Wechsel-Animation (Stage Manager) vorbei ist.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                Task { @MainActor in await PreviewCache.shared.captureFocused() }
+            }
+        }
+    }
+
+    func capture(_ id: CGWindowID, live: Bool) async -> NSImage? {
+        if !live { return cached[id] }
         guard let w = windows[id], w.frame.width > 1, w.frame.height > 1 else { return nil }
         let filter = SCContentFilter(desktopIndependentWindow: w)
         let cfg = SCStreamConfiguration()

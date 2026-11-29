@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         Permissions.promptIfNeeded()
         Switcher.shared.start()
+        PreviewCache.shared.startBackground()
 
         // Beim allerersten Start gleich die Einstellungen zeigen.
         if !UserDefaults.standard.bool(forKey: "didOnboard") {
