@@ -9,16 +9,20 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Swift-Version
-        run: swiftc --version
+        run: swiftc --version && xcrun --show-sdk-version && sw_vers
       - name: Bauen
         run: bash mac/modus/build.sh
       - name: Zip
         run: cd mac/modus/build && ditto -c -k --keepParent Modus.app Modus.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Modus-app
+          name: Modus-app-${{ matrix.os }}
           path: mac/modus/build/Modus.zip
