@@ -19,12 +19,12 @@ struct SettingsView: View {
 
 private struct ModesTab: View {
     @ObservedObject var store = Store.shared
-    @State private var selectedID: UUID?
+    @ObservedObject private var ui = UIState.shared
 
     var body: some View {
         HSplitView {
             VStack(spacing: 0) {
-                List(selection: $selectedID) {
+                List(selection: $ui.selectedID) {
                     ForEach(Array(store.config.modes.enumerated()), id: \.element.id) { idx, mode in
                         HStack {
                             Image(systemName: mode.symbol).frame(width: 18)
@@ -42,7 +42,7 @@ private struct ModesTab: View {
                 HStack {
                     Button { addMode() } label: { Image(systemName: "plus") }
                     Button { deleteMode() } label: { Image(systemName: "minus") }
-                        .disabled(selectedID == nil || store.config.modes.count <= 1)
+                        .disabled(ui.selectedID == nil || store.config.modes.count <= 1)
                     Spacer()
                 }
                 .buttonStyle(.borderless)
@@ -51,7 +51,7 @@ private struct ModesTab: View {
             .frame(minWidth: 190, maxWidth: 230)
 
             Group {
-                if let id = selectedID, let idx = store.config.modes.firstIndex(where: { $0.id == id }) {
+                if let id = ui.selectedID, let idx = store.config.modes.firstIndex(where: { $0.id == id }) {
                     ModeDetail(mode: $store.config.modes[idx])
                 } else {
                     Text("Modus links auswählen").foregroundStyle(.secondary)
@@ -60,25 +60,25 @@ private struct ModesTab: View {
             }
             .frame(minWidth: 420)
         }
-        .onAppear { if selectedID == nil { selectedID = store.config.activeModeID ?? store.config.modes.first?.id } }
+        .onAppear { if ui.selectedID == nil { ui.selectedID = store.config.activeModeID ?? store.config.modes.first?.id } }
     }
 
     private func addMode() {
         let m = Mode(name: "Neuer Modus", symbol: "square.grid.2x2", apps: DockController.currentApps())
         store.config.modes.append(m)
-        selectedID = m.id
+        ui.selectedID = m.id
     }
 
     private func deleteMode() {
-        guard let id = selectedID else { return }
-        selectedID = store.config.modes.first { $0.id != id }?.id
+        guard let id = ui.selectedID else { return }
+        ui.selectedID = store.config.modes.first { $0.id != id }?.id
         DispatchQueue.main.async { store.config.modes.removeAll { $0.id == id } }
     }
 }
 
 private struct ModeDetail: View {
     @Binding var mode: Mode
-    @State private var appSelection: Set<String> = []
+    @ObservedObject private var ui = UIState.shared
 
     private let symbols = ["house", "chart.line.uptrend.xyaxis", "briefcase", "book", "gamecontroller",
                            "dumbbell", "paintbrush", "hammer", "moon", "music.note", "globe", "square.grid.2x2"]
@@ -97,7 +97,7 @@ private struct ModeDetail: View {
             }
 
             Text("Apps im Dock (ziehen zum Sortieren)").font(.headline)
-            List(selection: $appSelection) {
+            List(selection: $ui.appSelection) {
                 ForEach(mode.apps) { app in
                     HStack {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 20, height: 20)
@@ -115,10 +115,10 @@ private struct ModeDetail: View {
             HStack {
                 Button("App hinzufügen …") { addApps() }
                 Button("Entfernen") {
-                    mode.apps.removeAll { appSelection.contains($0.path) }
-                    appSelection = []
+                    mode.apps.removeAll { ui.appSelection.contains($0.path) }
+                    ui.appSelection = []
                 }
-                .disabled(appSelection.isEmpty)
+                .disabled(ui.appSelection.isEmpty)
                 Spacer()
                 Button("Aktuelles Dock übernehmen") { mode.apps = DockController.currentApps() }
                     .help("Dock von Hand einrichten, dann hier klicken.")
@@ -164,7 +164,7 @@ private struct ModeDetail: View {
 
 private struct SwitcherTab: View {
     @ObservedObject var store = Store.shared
-    @State private var trusted = AXIsProcessTrusted()
+    @ObservedObject private var ui = UIState.shared
 
     var body: some View {
         Form {
@@ -185,12 +185,12 @@ private struct SwitcherTab: View {
             }
             Section("Rechte") {
                 HStack {
-                    Image(systemName: trusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(trusted ? .green : .orange)
-                    Text(trusted ? "Bedienungshilfen freigegeben" : "Bedienungshilfen fehlen: Switcher ist aus")
+                    Image(systemName: ui.trusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(ui.trusted ? .green : .orange)
+                    Text(ui.trusted ? "Bedienungshilfen freigegeben" : "Bedienungshilfen fehlen: Switcher ist aus")
                     Spacer()
                     Button("Systemeinstellungen öffnen") { Permissions.openAccessibility() }
-                    Button("Neu prüfen") { trusted = AXIsProcessTrusted(); Switcher.shared.start() }
+                    Button("Neu prüfen") { ui.trusted = AXIsProcessTrusted(); Switcher.shared.start() }
                 }
             }
         }
@@ -203,22 +203,21 @@ private struct SwitcherTab: View {
 
 private struct GeneralTab: View {
     @ObservedObject var store = Store.shared
-    @State private var loginItem = SMAppService.mainApp.status == .enabled
-    @State private var loginError: String?
+    @ObservedObject private var ui = UIState.shared
 
     var body: some View {
         Form {
             Section {
-                Toggle("Bei der Anmeldung starten", isOn: $loginItem)
-                    .onChange(of: loginItem) { on in
+                Toggle("Bei der Anmeldung starten", isOn: $ui.loginItem)
+                    .onChange(of: ui.loginItem) { on in
                         do {
                             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-                            loginError = nil
+                            ui.loginError = nil
                         } catch {
-                            loginError = error.localizedDescription
+                            ui.loginError = error.localizedDescription
                         }
                     }
-                if let e = loginError { Text(e).font(.caption).foregroundStyle(.red) }
+                if let e = ui.loginError { Text(e).font(.caption).foregroundStyle(.red) }
             }
             Section("Kurzbefehle") {
                 Text("⌃⌥1 … ⌃⌥9: Modus 1–9 · ⌃⌥0: zwischen den letzten zwei Modi")
@@ -254,4 +253,15 @@ enum Permissions {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
+}
+
+/// UI-Zustand der Einstellungen. Bewusst ohne @State: Ab dem macOS-27-SDK ist @State ein Makro,
+/// dessen Plugin in den Command Line Tools fehlt (nur in Xcode). ObservableObject geht überall.
+final class UIState: ObservableObject {
+    static let shared = UIState()
+    @Published var selectedID: UUID?
+    @Published var appSelection: Set<String> = []
+    @Published var trusted = AXIsProcessTrusted()
+    @Published var loginItem = SMAppService.mainApp.status == .enabled
+    @Published var loginError: String?
 }
