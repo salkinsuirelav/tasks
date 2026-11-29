@@ -574,7 +574,7 @@ enum NativeSwitcher {
 
 // MARK: - Vorschau (ScreenCaptureKit, braucht „Screen & System Audio Recording“)
 
-@MainActor
+/// Läuft praktisch nur vom Hauptthread aus (Switcher öffnet auf dem Main-Runloop).
 final class PreviewCache {
     static let shared = PreviewCache()
     private(set) var cached: [CGWindowID: NSImage] = [:]
