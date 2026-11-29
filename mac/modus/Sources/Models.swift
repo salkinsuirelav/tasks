@@ -88,6 +88,8 @@ struct SwitcherSettings: Codable, Hashable {
     var modeAppsFirst: Bool = true
     /// Nur Apps des aktiven Modus zeigen.
     var onlyModeApps: Bool = false
+    /// Große Vorschau des gewählten Fensters (braucht Bildschirmaufnahme-Freigabe).
+    var showPreview: Bool = true
 
     init() {}
 
@@ -98,6 +100,7 @@ struct SwitcherSettings: Codable, Hashable {
         showWindowless = try c.decodeIfPresent(Bool.self, forKey: .showWindowless) ?? true
         modeAppsFirst = try c.decodeIfPresent(Bool.self, forKey: .modeAppsFirst) ?? true
         onlyModeApps = try c.decodeIfPresent(Bool.self, forKey: .onlyModeApps) ?? false
+        showPreview = try c.decodeIfPresent(Bool.self, forKey: .showPreview) ?? true
     }
 }
 

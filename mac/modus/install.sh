@@ -29,6 +29,7 @@ cp -R "$SRC/build/Modus.app" "$HOME/Applications/"
 # Neue Build-Signatur = alte Bedienungshilfen-Freigabe passt nicht mehr → zurücksetzen,
 # dann fragt macOS beim Start sauber neu.
 tccutil reset Accessibility com.niklas.modus >/dev/null 2>&1 || true
+tccutil reset ScreenCapture com.niklas.modus >/dev/null 2>&1 || true
 
 open "$HOME/Applications/Modus.app"
 echo "✓ Modus ist installiert: ~/Applications/Modus.app"

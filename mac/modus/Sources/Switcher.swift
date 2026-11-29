@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import SwiftUI
 import ApplicationServices
+import ScreenCaptureKit
 
 // MARK: - Datenmodell
 
@@ -14,6 +15,9 @@ struct SwitchItem: Identifiable {
     let window: AXUIElement?   // nil = App ohne Fenster
     let minimized: Bool
     let inMode: Bool
+    var windowID: CGWindowID? = nil
+    /// Name des Bildschirms (nur gesetzt, wenn mehrere Bildschirme da sind, z. B. iPad/Sidecar).
+    var screenName: String? = nil
 
     var searchText: String { (appName + " " + title).lowercased() }
 }
@@ -75,9 +79,10 @@ enum WindowCollector {
                 }
                 continue
             }
-            for (win, title, minimized) in windows {
-                items.append(SwitchItem(app: app, appName: name, icon: icon, title: title,
-                                        window: win, minimized: minimized, inMode: inMode))
+            for w in windows {
+                items.append(SwitchItem(app: app, appName: name, icon: icon, title: w.title,
+                                        window: w.element, minimized: w.minimized, inMode: inMode,
+                                        windowID: w.id, screenName: w.minimized ? nil : screenName(for: w.frame)))
             }
         }
 
@@ -92,23 +97,67 @@ enum WindowCollector {
         return items
     }
 
-    private static func axWindows(of pid: pid_t) -> [(AXUIElement, String, Bool)] {
+    struct AXWin {
+        let element: AXUIElement
+        let title: String
+        let minimized: Bool
+        let id: CGWindowID?
+        let frame: CGRect?
+    }
+
+    private static func axWindows(of pid: pid_t) -> [AXWin] {
         let appEl = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appEl, 0.15)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(appEl, kAXWindowsAttribute as CFString, &value) == .success,
               let wins = value as? [AXUIElement] else { return [] }
 
-        var result: [(AXUIElement, String, Bool)] = []
+        var result: [AXWin] = []
         for w in wins {
             let subrole = attr(w, kAXSubroleAttribute) as? String
             // Nur echte Fenster, keine Paletten/Popover.
             if let s = subrole, s != (kAXStandardWindowSubrole as String) && s != (kAXDialogSubrole as String) { continue }
             let title = (attr(w, kAXTitleAttribute) as? String) ?? ""
             let minimized = (attr(w, kAXMinimizedAttribute) as? Bool) ?? false
-            result.append((w, title, minimized))
+            result.append(AXWin(element: w, title: title, minimized: minimized, id: windowID(w), frame: frame(w)))
         }
         return result
+    }
+
+    /// Fenster-Nummer des Fensterservers (für die Vorschau), über die private, stabile AX-Funktion.
+    private typealias GetWindowFn = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+    private static let getWindowFn: GetWindowFn? = {
+        guard let h = dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_LAZY),
+              let s = dlsym(h, "_AXUIElementGetWindow") else { return nil }
+        return unsafeBitCast(s, to: GetWindowFn.self)
+    }()
+
+    private static func windowID(_ w: AXUIElement) -> CGWindowID? {
+        guard let f = getWindowFn else { return nil }
+        var id: CGWindowID = 0
+        return f(w, &id) == .success && id != 0 ? id : nil
+    }
+
+    private static func frame(_ w: AXUIElement) -> CGRect? {
+        guard let p = attr(w, kAXPositionAttribute), let z = attr(w, kAXSizeAttribute),
+              CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(z) == AXValueGetTypeID() else { return nil }
+        var pt = CGPoint.zero, sz = CGSize.zero
+        AXValueGetValue(p as! AXValue, .cgPoint, &pt)
+        AXValueGetValue(z as! AXValue, .cgSize, &sz)
+        return CGRect(origin: pt, size: sz)
+    }
+
+    /// AX-Koordinaten (oben links) → Bildschirm. Nur bei mehreren Bildschirmen interessant.
+    private static func screenName(for frame: CGRect?) -> String? {
+        let screens = NSScreen.screens
+        guard screens.count > 1, let f = frame, let primary = screens.first else { return nil }
+        let center = CGPoint(x: f.midX, y: f.midY)
+        for s in screens {
+            let r = s.frame
+            let ax = CGRect(x: r.minX, y: primary.frame.maxY - r.maxY, width: r.width, height: r.height)
+            if ax.contains(center) { return s == primary ? nil : s.localizedName }
+        }
+        return nil
     }
 
     static func attr(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
@@ -147,6 +196,9 @@ final class SwitcherModel: ObservableObject {
     @Published var all: [SwitchItem] = []
     @Published var query: String = ""
     @Published var selection: Int = 0
+    @Published var previews: [CGWindowID: NSImage] = [:]
+    var showPreview = true
+    var previewAllowed = true
     /// Höhe der Liste, beim Öffnen aus der Anzahl berechnet (bleibt beim Suchen gleich).
     var listHeight: CGFloat = 44
 
@@ -188,6 +240,7 @@ struct SwitcherView: View {
 
     var body: some View {
         let items = model.visible
+        HStack(alignment: .top, spacing: 10) {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -221,14 +274,57 @@ struct SwitcherView: View {
                 }
             }
 
-            Text("Tab/Pfeile: wählen · Loslassen: wechseln · Tippen: suchen · Esc: abbrechen")
+            Text("Tab/Pfeile: wählen · 1–9, 0: direkt springen · Tippen: suchen · Esc: abbrechen")
                 .font(.caption2).foregroundStyle(.tertiary)
                 .padding(.horizontal, 10).padding(.bottom, 4)
         }
+        .frame(width: 520)
+        if model.showPreview {
+            preview.frame(width: 460, height: max(model.listHeight + 60, 300))
+        }
+        }
         .padding(8)
-        .frame(width: 560)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+    }
+
+    @ViewBuilder private var preview: some View {
+        let item = model.selected
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.18))
+            if let item, let id = item.windowID, let img = model.previews[id] {
+                Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(10)
+            } else if let item {
+                VStack(spacing: 10) {
+                    Image(nsImage: item.icon).resizable().frame(width: 72, height: 72)
+                    if !model.previewAllowed {
+                        Text("Vorschau braucht die Freigabe\n„Screen & System Audio Recording“")
+                            .font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    } else if item.minimized {
+                        Text("Minimiert").font(.caption).foregroundStyle(.secondary)
+                    } else if item.window == nil {
+                        Text("Kein Fenster offen").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let item {
+                VStack {
+                    Spacer()
+                    HStack(spacing: 6) {
+                        Text(item.title.isEmpty ? item.appName : item.title).lineLimit(1)
+                        if let s = item.screenName {
+                            Label(s, systemImage: "display").labelStyle(.titleAndIcon)
+                        }
+                    }
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(10)
+                }
+            }
+        }
     }
 
     private func row(_ item: SwitchItem, idx: Int, selected: Bool) -> some View {
@@ -237,16 +333,21 @@ struct SwitcherView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title.isEmpty ? item.appName : item.title)
                     .font(.system(size: 13.5, weight: .medium)).lineLimit(1)
-                Text(item.window == nil ? "\(item.appName) · kein Fenster" : item.appName)
+                Text(item.window == nil ? "\(item.appName) · kein Fenster"
+                     : item.screenName.map { "\(item.appName) · \($0)" } ?? item.appName)
                     .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             if item.minimized { Image(systemName: "minus.square").foregroundStyle(.secondary) }
             if item.app.isHidden { Image(systemName: "eye.slash").foregroundStyle(.secondary) }
             if item.inMode { Circle().fill(Color.accentColor).frame(width: 6, height: 6) }
-            if idx < 9 {
-                Text("\(idx + 1)").font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.secondary).frame(width: 16)
+            if item.screenName != nil { Image(systemName: "ipad.landscape").foregroundStyle(.secondary) }
+            if idx < 10 {
+                Text(idx == 9 ? "0" : "\(idx + 1)")
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .frame(width: 20, height: 20)
+                    .background((selected ? Color.white : Color.primary).opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -350,10 +451,13 @@ final class Switcher {
                 if !model.query.isEmpty { model.query.removeLast(); model.selection = 0 }
             default:
                 if let ch = chars(event), let c = ch.first {
-                    if model.query.isEmpty, let d = Int(String(c)), d >= 1, d <= 9 {
-                        model.selection = d - 1
-                        commit()
-                    } else if c.isLetter || c.isNumber || c == " " || c == "." || c == "-" {
+                    if let d = Int(String(c)), d >= 0, d <= 9 {
+                        let idx = d == 0 ? 9 : d - 1
+                        if idx < model.visible.count {
+                            model.selection = idx
+                            commit()
+                        }
+                    } else if c.isLetter || c == " " || c == "." || c == "-" {
                         model.query.append(contentsOf: ch.lowercased())
                         model.selection = 0
                     }
@@ -384,7 +488,11 @@ final class Switcher {
         let n = model.all.count
         model.listHeight = CGFloat(max(1, min(n, 11))) * 44
         model.selection = n > 1 ? (back ? n - 1 : 1) : 0
+        model.showPreview = settings.showPreview
+        model.previewAllowed = CGPreflightScreenCaptureAccess()
+        model.previews = PreviewCache.shared.cached
         isOpen = true
+        if model.showPreview && model.previewAllowed { loadPreviews() }
 
         let host = NSHostingView(rootView: SwitcherView(model: model, modeName: mode?.name))
         let panel = self.panel ?? makePanel()
@@ -397,6 +505,22 @@ final class Switcher {
                                   width: size.width, height: size.height), display: true)
         }
         panel.orderFrontRegardless()
+    }
+
+    /// Vorschaubilder holen: zuerst das gewählte Fenster, dann der Rest.
+    private func loadPreviews() {
+        let selectedID = model.selected?.windowID
+        let ids = model.all.compactMap { $0.minimized ? nil : $0.windowID }
+        let ordered = (selectedID.map { [$0] } ?? []) + ids.filter { $0 != selectedID }
+        Task { @MainActor in
+            await PreviewCache.shared.refreshContent()
+            for id in ordered.prefix(24) {
+                guard self.isOpen else { return }
+                if let img = await PreviewCache.shared.capture(id) {
+                    self.model.previews[id] = img
+                }
+            }
+        }
     }
 
     private func makePanel() -> NSPanel {
@@ -445,5 +569,35 @@ enum NativeSwitcher {
         guard let f = fn else { return }
         _ = f(1, on)
         _ = f(2, on)
+    }
+}
+
+// MARK: - Vorschau (ScreenCaptureKit, braucht „Screen & System Audio Recording“)
+
+@MainActor
+final class PreviewCache {
+    static let shared = PreviewCache()
+    private(set) var cached: [CGWindowID: NSImage] = [:]
+    private var windows: [CGWindowID: SCWindow] = [:]
+
+    func refreshContent() async {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false) else { return }
+        var map: [CGWindowID: SCWindow] = [:]
+        for w in content.windows { map[w.windowID] = w }
+        windows = map
+    }
+
+    func capture(_ id: CGWindowID) async -> NSImage? {
+        guard let w = windows[id], w.frame.width > 1, w.frame.height > 1 else { return nil }
+        let filter = SCContentFilter(desktopIndependentWindow: w)
+        let cfg = SCStreamConfiguration()
+        let scale = min(900 / w.frame.width, 700 / w.frame.height, 2)
+        cfg.width = max(1, Int(w.frame.width * scale))
+        cfg.height = max(1, Int(w.frame.height * scale))
+        cfg.showsCursor = false
+        guard let cg = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) else { return nil }
+        let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        cached[id] = img
+        return img
     }
 }
