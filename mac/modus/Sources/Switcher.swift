@@ -489,10 +489,11 @@ final class Switcher {
         model.listHeight = CGFloat(max(1, min(n, 11))) * 44
         model.selection = n > 1 ? (back ? n - 1 : 1) : 0
         model.showPreview = settings.showPreview
-        model.previewAllowed = CGPreflightScreenCaptureAccess()
+        // Apples Statusabfrage ist bei selbst signierten Apps oft falsch → einfach probieren.
+        model.previewAllowed = PreviewCache.shared.lastOK ?? true
         model.previews = PreviewCache.shared.cached
         isOpen = true
-        if model.showPreview && model.previewAllowed { loadPreviews() }
+        if model.showPreview { loadPreviews() }
 
         let host = NSHostingView(rootView: SwitcherView(model: model, modeName: mode?.name))
         let panel = self.panel ?? makePanel()
@@ -513,7 +514,9 @@ final class Switcher {
         let ids = model.all.compactMap { $0.minimized ? nil : $0.windowID }
         let ordered = (selectedID.map { [$0] } ?? []) + ids.filter { $0 != selectedID }
         Task { @MainActor in
-            await PreviewCache.shared.refreshContent()
+            let ok = await PreviewCache.shared.refreshContent()
+            self.model.previewAllowed = ok
+            guard ok else { return }
             for id in ordered.prefix(24) {
                 guard self.isOpen else { return }
                 if let img = await PreviewCache.shared.capture(id) {
@@ -580,11 +583,30 @@ final class PreviewCache {
     private(set) var cached: [CGWindowID: NSImage] = [:]
     private var windows: [CGWindowID: SCWindow] = [:]
 
-    func refreshContent() async {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false) else { return }
+    /// nil = noch nie probiert, true/false = letzter Versuch.
+    private(set) var lastOK: Bool?
+    private var loggedError = false
+
+    @discardableResult
+    func refreshContent() async -> Bool {
+        let content: SCShareableContent
+        do {
+            content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+        } catch {
+            if !loggedError {
+                Log.write("Vorschau: SCShareableContent fehlgeschlagen (preflight=\(CGPreflightScreenCaptureAccess())): \(error)")
+                loggedError = true
+            }
+            lastOK = false
+            return false
+        }
+        if lastOK != true { Log.write("Vorschau: Bildschirmaufnahme funktioniert (\(content.windows.count) Fenster)") }
+        lastOK = true
+        loggedError = false
         var map: [CGWindowID: SCWindow] = [:]
         for w in content.windows { map[w.windowID] = w }
         windows = map
+        return true
     }
 
     func capture(_ id: CGWindowID) async -> NSImage? {
