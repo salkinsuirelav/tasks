@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import ApplicationServices
 import ScreenCaptureKit
+import ImageIO
 
 // MARK: - Datenmodell
 
@@ -586,6 +587,7 @@ final class PreviewCache {
     /// nil = noch nie probiert, true/false = letzter Versuch.
     private(set) var lastOK: Bool?
     private var loggedError = false
+    private var debugDumps = 0
 
     @discardableResult
     func refreshContent() async -> Bool {
@@ -628,6 +630,16 @@ final class PreviewCache {
         cfg.ignoreShadowsSingleWindow = true
         cfg.showsCursor = false
         guard let cg = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) else { return nil }
+        if debugDumps < 3 {
+            debugDumps += 1
+            Log.write("Vorschau-Debug: Fenster \(w.title ?? "?") frame=\(w.frame) cfg=\(width)x\(height) bild=\(cg.width)x\(cg.height) bpr=\(cg.bytesPerRow) bpp=\(cg.bitsPerPixel)")
+            let url = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Applications/modus-preview-\(debugDumps).png")
+            if let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) {
+                CGImageDestinationAddImage(dest, cg, nil)
+                CGImageDestinationFinalize(dest)
+            }
+        }
         // Größe in Punkten (Pixel / 2), damit SwiftUI das Bild Retina-scharf zeichnet.
         let img = NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
         cached[id] = img
