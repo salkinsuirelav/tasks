@@ -33,8 +33,10 @@ struct Mode: Codable, Hashable, Identifiable {
     var autohide: AutohideSetting = .unchanged
     /// Name eines Apple-Kurzbefehls, der beim Wechsel läuft (z. B. Fokus „Trading“ an).
     var shortcutName: String = ""
-    /// Nur angeheftete Apps im Dock zeigen, laufende Apps ausblenden (Dock-Einstellung static-only).
-    var onlyPinned: Bool = false
+    /// Alle anderen Apps beim Wechsel beenden (normal, mit Speichern-Dialog). Nur so verschwinden sie aus dem Dock.
+    var quitOthers: Bool = false
+    /// Apps, die beim Beenden nie angefasst werden (zusätzlich zu den Modus-Apps, Finder und Modus).
+    var keepRunning: [DockApp] = []
 
     init(name: String, symbol: String, apps: [DockApp]) {
         self.name = name
@@ -52,7 +54,8 @@ struct Mode: Codable, Hashable, Identifiable {
         hideOthers = try c.decodeIfPresent(Bool.self, forKey: .hideOthers) ?? false
         autohide = try c.decodeIfPresent(AutohideSetting.self, forKey: .autohide) ?? .unchanged
         shortcutName = try c.decodeIfPresent(String.self, forKey: .shortcutName) ?? ""
-        onlyPinned = try c.decodeIfPresent(Bool.self, forKey: .onlyPinned) ?? (name == "Trading")
+        quitOthers = try c.decodeIfPresent(Bool.self, forKey: .quitOthers) ?? false
+        keepRunning = try c.decodeIfPresent([DockApp].self, forKey: .keepRunning) ?? []
     }
 }
 

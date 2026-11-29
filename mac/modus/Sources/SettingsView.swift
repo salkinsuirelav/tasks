@@ -126,9 +126,26 @@ private struct ModeDetail: View {
 
             Divider()
 
-            Toggle("Nur angeheftete Apps im Dock (laufende Apps ausblenden)", isOn: $mode.onlyPinned)
+            Toggle("Andere Apps beim Wechsel beenden (nur so verschwinden sie aus dem Dock)", isOn: $mode.quitOthers)
+            if mode.quitOthers {
+                HStack(alignment: .top) {
+                    Text("Nie beenden:").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(mode.keepRunning) { app in
+                            HStack(spacing: 6) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 16, height: 16)
+                                Text(app.name)
+                                Button { mode.keepRunning.removeAll { $0 == app } } label: { Image(systemName: "xmark.circle.fill") }
+                                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                            }
+                        }
+                        Button("App hinzufügen …") { addKeepApps() }
+                    }
+                }
+            }
             Toggle("Apps dieses Modus beim Wechsel starten", isOn: $mode.launchApps)
-            Toggle("Andere Apps beim Wechsel ausblenden (nicht beenden)", isOn: $mode.hideOthers)
+            Toggle("Andere Apps beim Wechsel ausblenden (bleiben im Dock sichtbar)", isOn: $mode.hideOthers)
+                .disabled(mode.quitOthers)
             Picker("Dock", selection: $mode.autohide) {
                 ForEach(AutohideSetting.allCases) { Text($0.label).tag($0) }
             }
@@ -142,6 +159,22 @@ private struct ModeDetail: View {
             Spacer(minLength: 0)
         }
         .padding(12)
+    }
+
+    private func addKeepApps() {
+        for app in pickApps() where !mode.keepRunning.contains(app) { mode.keepRunning.append(app) }
+    }
+
+    private func pickApps() -> [DockApp] {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Hinzufügen"
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK else { return [] }
+        return panel.urls.map { DockApp(path: $0.path, name: $0.deletingPathExtension().lastPathComponent) }
     }
 
     private func addApps() {

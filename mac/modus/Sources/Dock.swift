@@ -29,7 +29,7 @@ enum DockController {
         }
     }
 
-    static func apply(apps: [DockApp], autohide: AutohideSetting, onlyPinned: Bool = false) {
+    static func apply(apps: [DockApp], autohide: AutohideSetting) {
         let tiles: [[String: Any]] = apps
             .filter { FileManager.default.fileExists(atPath: $0.path) }
             .map { app in
@@ -51,10 +51,10 @@ enum DockController {
         case .off: CFPreferencesSetAppValue("autohide" as CFString, kCFBooleanFalse, domain)
         case .unchanged: break
         }
-        // static-only: Dock zeigt nur angeheftete Apps, laufende Apps tauchen nicht zusätzlich auf.
-        CFPreferencesSetAppValue("static-only" as CFString, onlyPinned ? kCFBooleanTrue : kCFBooleanFalse, domain)
+        // static-only=true würde NUR laufende Apps zeigen (0.1.2-Fehler) → immer aus.
+        CFPreferencesSetAppValue("static-only" as CFString, kCFBooleanFalse, domain)
         let synced = CFPreferencesAppSynchronize(domain)
-        Log.write("Dock gesetzt: \(tiles.count) Apps (\(apps.map { $0.name }.joined(separator: ", "))), onlyPinned=\(onlyPinned), sync=\(synced)")
+        Log.write("Dock gesetzt: \(tiles.count) Apps (\(apps.map { $0.name }.joined(separator: ", "))), sync=\(synced)")
         restartDock()
     }
 
