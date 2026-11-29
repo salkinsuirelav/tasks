@@ -293,7 +293,7 @@ struct SwitcherView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.18))
             if let item, let id = item.windowID, let img = model.previews[id] {
-                Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
+                Image(nsImage: img).resizable().interpolation(.high).antialiased(true).aspectRatio(contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .padding(10)
             } else if let item {
@@ -591,12 +591,23 @@ final class PreviewCache {
         guard let w = windows[id], w.frame.width > 1, w.frame.height > 1 else { return nil }
         let filter = SCContentFilter(desktopIndependentWindow: w)
         let cfg = SCStreamConfiguration()
-        let scale = min(900 / w.frame.width, 700 / w.frame.height, 2)
-        cfg.width = max(1, Int(w.frame.width * scale))
-        cfg.height = max(1, Int(w.frame.height * scale))
+        // Retina-scharf: bis zu 2 Pixel pro Punkt, max. ~1800×1400 px.
+        // Breite auf ein Vielfaches von 16 runden, Höhe exakt aus dem Seitenverhältnis →
+        // sonst passt die Zeilenlänge nicht und das Bild wird schräg verzerrt.
+        let aspect = w.frame.height / w.frame.width
+        let pxScale = min(2, 1800 / w.frame.width, 1400 / w.frame.height)
+        let width = max(16, Int(w.frame.width * pxScale) / 16 * 16)
+        let height = max(2, Int((CGFloat(width) * aspect).rounded()) / 2 * 2)
+        cfg.width = width
+        cfg.height = height
+        cfg.scalesToFit = true
+        cfg.preservesAspectRatio = true
+        cfg.captureResolution = .best
+        cfg.ignoreShadowsSingleWindow = true
         cfg.showsCursor = false
         guard let cg = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) else { return nil }
-        let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        // Größe in Punkten (Pixel / 2), damit SwiftUI das Bild Retina-scharf zeichnet.
+        let img = NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
         cached[id] = img
         return img
     }
