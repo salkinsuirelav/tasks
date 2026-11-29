@@ -9,16 +9,29 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+        toolchain: [xcode, clt]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Nur Command Line Tools (wie bei Niklas, ohne Xcode)
+        if: matrix.toolchain == 'clt'
+        run: |
+          if [ -d /Library/Developer/CommandLineTools ]; then
+            echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
+          else
+            echo "Keine CLT auf diesem Runner"
+          fi
       - name: Swift-Version
-        run: swiftc --version
+        run: swiftc --version && xcrun --show-sdk-version && sw_vers
       - name: Bauen
         run: bash mac/modus/build.sh
       - name: Zip
         run: cd mac/modus/build && ditto -c -k --keepParent Modus.app Modus.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Modus-app
+          name: Modus-app-${{ matrix.os }}-${{ matrix.toolchain }}
           path: mac/modus/build/Modus.zip
