@@ -228,7 +228,7 @@ private struct SwitcherTab: View {
                     Button("Neu prüfen") { ui.trusted = AXIsProcessTrusted(); Switcher.shared.start() }
                 }
                 HStack {
-                    let rec = CGPreflightScreenCaptureAccess()
+                    let rec = PreviewCache.shared.lastOK ?? CGPreflightScreenCaptureAccess()
                     Image(systemName: rec ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .foregroundStyle(rec ? .green : .orange)
                     Text(rec ? "Bildschirmaufnahme freigegeben (Vorschau)" : "Bildschirmaufnahme fehlt: keine Vorschau")
