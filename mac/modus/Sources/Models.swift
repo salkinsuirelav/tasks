@@ -38,6 +38,11 @@ struct Mode: Codable, Hashable, Identifiable {
     /// Apps, die beim Beenden nie angefasst werden (zusätzlich zu den Modus-Apps, Finder und Modus).
     var keepRunning: [DockApp] = []
 
+    static var defaultKeep: [DockApp] {
+        ["/Applications/Claude.app"].filter { FileManager.default.fileExists(atPath: $0) }
+            .map { DockApp(path: $0, name: ($0 as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: "")) }
+    }
+
     init(name: String, symbol: String, apps: [DockApp]) {
         self.name = name
         self.symbol = symbol
@@ -54,8 +59,10 @@ struct Mode: Codable, Hashable, Identifiable {
         hideOthers = try c.decodeIfPresent(Bool.self, forKey: .hideOthers) ?? false
         autohide = try c.decodeIfPresent(AutohideSetting.self, forKey: .autohide) ?? .unchanged
         shortcutName = try c.decodeIfPresent(String.self, forKey: .shortcutName) ?? ""
-        quitOthers = try c.decodeIfPresent(Bool.self, forKey: .quitOthers) ?? false
-        keepRunning = try c.decodeIfPresent([DockApp].self, forKey: .keepRunning) ?? []
+        // Trading: beim ersten Laden mit 0.1.3 andere Apps beenden, Claude bleibt offen.
+        quitOthers = try c.decodeIfPresent(Bool.self, forKey: .quitOthers) ?? (name == "Trading")
+        keepRunning = try c.decodeIfPresent([DockApp].self, forKey: .keepRunning)
+            ?? (name == "Trading" ? Mode.defaultKeep : [])
     }
 }
 
