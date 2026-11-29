@@ -29,7 +29,7 @@ enum DockController {
         }
     }
 
-    static func apply(apps: [DockApp], autohide: AutohideSetting) {
+    static func apply(apps: [DockApp], autohide: AutohideSetting, onlyPinned: Bool = false) {
         let tiles: [[String: Any]] = apps
             .filter { FileManager.default.fileExists(atPath: $0.path) }
             .map { app in
@@ -51,14 +51,62 @@ enum DockController {
         case .off: CFPreferencesSetAppValue("autohide" as CFString, kCFBooleanFalse, domain)
         case .unchanged: break
         }
-        CFPreferencesAppSynchronize(domain)
+        // static-only: Dock zeigt nur angeheftete Apps, laufende Apps tauchen nicht zusätzlich auf.
+        CFPreferencesSetAppValue("static-only" as CFString, onlyPinned ? kCFBooleanTrue : kCFBooleanFalse, domain)
+        let synced = CFPreferencesAppSynchronize(domain)
+        Log.write("Dock gesetzt: \(tiles.count) Apps (\(apps.map { $0.name }.joined(separator: ", "))), onlyPinned=\(onlyPinned), sync=\(synced)")
         restartDock()
     }
 
     static func restartDock() {
+        let docks = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+        Log.write("Dock neu starten: \(docks.count) Dock-Prozess(e) gefunden")
+        // 1. Weg: killall (wie im Terminal)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/killall")
         p.arguments = ["Dock"]
-        try? p.run()
+        let pipe = Pipe()
+        p.standardError = pipe
+        p.standardOutput = pipe
+        do {
+            try p.run()
+            p.waitUntilExit()
+            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            Log.write("killall Dock → Status \(p.terminationStatus) \(out.trimmingCharacters(in: .whitespacesAndNewlines))")
+            if p.terminationStatus == 0 { return }
+        } catch {
+            Log.write("killall Dock fehlgeschlagen: \(error.localizedDescription)")
+        }
+        // 2. Weg: direkt über AppKit beenden (launchd startet das Dock sofort neu)
+        for d in docks {
+            let ok = d.forceTerminate()
+            Log.write("forceTerminate Dock (pid \(d.processIdentifier)) → \(ok)")
+        }
+    }
+}
+
+/// Einfaches Log unter ~/Library/Logs/Modus.log (auch über die Konsole-App lesbar).
+enum Log {
+    private static let url: URL = {
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("Modus.log")
+    }()
+    private static let fmt: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f
+    }()
+
+    static func write(_ msg: String) {
+        let line = "\(fmt.string(from: Date())) \(msg)\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile()
+            h.write(data)
+            try? h.close()
+        } else {
+            try? data.write(to: url)
+        }
     }
 }

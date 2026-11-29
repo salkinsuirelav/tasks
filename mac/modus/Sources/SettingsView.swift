@@ -126,6 +126,7 @@ private struct ModeDetail: View {
 
             Divider()
 
+            Toggle("Nur angeheftete Apps im Dock (laufende Apps ausblenden)", isOn: $mode.onlyPinned)
             Toggle("Apps dieses Modus beim Wechsel starten", isOn: $mode.launchApps)
             Toggle("Andere Apps beim Wechsel ausblenden (nicht beenden)", isOn: $mode.hideOthers)
             Picker("Dock", selection: $mode.autohide) {

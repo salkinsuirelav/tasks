@@ -16,7 +16,7 @@ final class ModeController {
         }
         store.config.activeModeID = mode.id
 
-        DockController.apply(apps: mode.apps, autohide: mode.autohide)
+        DockController.apply(apps: mode.apps, autohide: mode.autohide, onlyPinned: mode.onlyPinned)
 
         if mode.launchApps {
             let cfg = NSWorkspace.OpenConfiguration()

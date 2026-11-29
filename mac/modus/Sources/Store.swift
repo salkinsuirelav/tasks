@@ -52,6 +52,7 @@ final class Store: ObservableObject {
 
         var trading = Mode(name: "Trading", symbol: "chart.line.uptrend.xyaxis", apps: tradingGuess(current))
         trading.hideOthers = true
+        trading.onlyPinned = true
         trading.launchApps = false
 
         cfg.modes = [normal, trading]
