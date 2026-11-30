@@ -210,7 +210,6 @@ private struct SwitcherTab: View {
             }
             Section("Liste") {
                 Toggle("Apps ohne offenes Fenster anzeigen", isOn: $store.config.switcher.showWindowless)
-                Toggle("Apps des aktiven Modus zuerst", isOn: $store.config.switcher.modeAppsFirst)
                 Toggle("Nur Apps des aktiven Modus", isOn: $store.config.switcher.onlyModeApps)
                 Toggle("Große Vorschau des gewählten Fensters", isOn: $store.config.switcher.showPreview)
             }
