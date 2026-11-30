@@ -36,6 +36,8 @@ final class AppTracker {
         ) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             self?.touch(app.processIdentifier)
+            // Fokussiertes Fenster merken, sobald die App vorne ist.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { WindowMRU.shared.touchFocused() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
@@ -87,14 +89,20 @@ enum WindowCollector {
             }
         }
 
-        if settings.modeAppsFirst && mode != nil {
-            // Stabil sortieren: Modus-Apps nach vorne, Rest dahinter, MRU bleibt erhalten.
-            // Die aktuell aktive App bleibt ganz vorne, damit ein Tab zur vorherigen springt.
-            let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            let front = items.filter { $0.app.processIdentifier == frontPID }
-            let rest = items.filter { $0.app.processIdentifier != frontPID }
-            items = front + rest.filter { $0.inMode } + rest.filter { !$0.inMode }
+        // Reihenfolge = zuletzt benutzt, pro Fenster:
+        // 1. von Modus gemerkte Fenster-Reihenfolge, 2. Stapelreihenfolge auf dem Bildschirm,
+        // 3. zuletzt aktive App. Apps ohne Fenster ans Ende.
+        let z = zOrder()
+        func key(_ it: SwitchItem) -> (Int, Int, Int, Int) {
+            (it.window == nil ? 1 : 0,
+             WindowMRU.shared.rank(it.windowID),
+             it.windowID.flatMap { z[$0] } ?? Int.max,
+             AppTracker.shared.rank(it.app.processIdentifier))
         }
+        items = items.enumerated().sorted { a, b in
+            let ka = key(a.element), kb = key(b.element)
+            return ka != kb ? ka < kb : a.offset < b.offset
+        }.map { $0.element }
         return items
     }
 
@@ -104,6 +112,17 @@ enum WindowCollector {
         let minimized: Bool
         let id: CGWindowID?
         let frame: CGRect?
+    }
+
+    /// Fenster-Stapel auf dem Bildschirm, vorderstes zuerst.
+    private static func zOrder() -> [CGWindowID: Int] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return [:] }
+        var map: [CGWindowID: Int] = [:]
+        for (i, w) in list.enumerated() {
+            if let n = (w[kCGWindowNumber as String] as? NSNumber)?.uint32Value { map[n] = i }
+        }
+        return map
     }
 
     private static func axWindows(of pid: pid_t) -> [AXWin] {
@@ -188,6 +207,36 @@ enum WindowCollector {
             }
         }
         AppTracker.shared.touch(app.processIdentifier)
+        if let id = item.windowID { WindowMRU.shared.touch(id) }
+    }
+}
+
+/// Reihenfolge, in der Fenster zuletzt benutzt wurden (vorderstes zuerst).
+final class WindowMRU {
+    static let shared = WindowMRU()
+    private(set) var order: [CGWindowID] = []
+
+    func touch(_ id: CGWindowID) {
+        order.removeAll { $0 == id }
+        order.insert(id, at: 0)
+        if order.count > 400 { order.removeLast() }
+    }
+
+    func rank(_ id: CGWindowID?) -> Int {
+        guard let id, let i = order.firstIndex(of: id) else { return Int.max }
+        return i
+    }
+
+    /// Das gerade fokussierte Fenster der vordersten App als „zuletzt benutzt“ merken.
+    func touchFocused() {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        let el = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(el, 0.15)
+        guard let raw = WindowCollector.attr(el, kAXFocusedWindowAttribute),
+              CFGetTypeID(raw) == AXUIElementGetTypeID(),
+              let id = WindowCollector.windowID(raw as! AXUIElement) else { return }
+        touch(id)
     }
 }
 
@@ -484,6 +533,7 @@ final class Switcher {
     private func open(back: Bool) {
         let settings = Store.shared.config.switcher
         let mode = Store.shared.activeMode
+        WindowMRU.shared.touchFocused()
         model.all = WindowCollector.collect(settings: settings, mode: mode)
         model.query = ""
         let n = model.all.count
@@ -625,6 +675,7 @@ final class PreviewCache {
     /// Nimmt das aktive Fenster der vordersten App scharf auf (läuft im Hintergrund alle paar Sekunden
     /// und nach jedem App-Wechsel). Das ist die Quelle für Fenster, die Stage Manager gerade kippt.
     func captureFocused() async {
+        WindowMRU.shared.touchFocused()
         guard lastOK != false, Store.shared.config.switcher.showPreview, !Switcher.shared.isOpen,
               let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
