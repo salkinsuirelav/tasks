@@ -36,7 +36,7 @@ Lokal bauen: `bash mac/modus/build.sh` → `mac/modus/build/Modus.app`.
 
 - **Bedienungshilfen** (Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Modus an).
   Nötig für den Switcher (Tastatur abfangen, Fenster nach vorne holen). Ohne Freigabe laufen nur die Dock-Modi.
-- Nach jedem Update setzt das Install-Skript die Freigabe zurück (neue Signatur) → einmal neu einschalten.
+- Ab 0.2.5 signiert der Build mit einem festen lokalen Zertifikat (eigener Schlüsselbund unter `~/Library/Application Support/Modus/signing`). Freigaben bleiben bei Updates erhalten; nur beim ersten Wechsel einmal neu einschalten.
 
 ## Wenn etwas hakt
 
@@ -55,3 +55,4 @@ Lokal bauen: `bash mac/modus/build.sh` → `mac/modus/build/Modus.app`.
 | `Sources/Switcher.swift` | Fenster einsammeln, Event-Tap, Switcher-Fenster |
 | `Sources/SettingsView.swift` | Einstellungsfenster (SwiftUI) |
 | `Sources/main.swift` | Menüleiste, App-Start |
+| `sign.sh` | Feste lokale Signatur (Freigaben überleben Updates) |
