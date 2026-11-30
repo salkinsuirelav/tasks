@@ -27,8 +27,20 @@ jobs:
           fi
       - name: Swift-Version
         run: swiftc --version && xcrun --show-sdk-version && sw_vers
-      - name: Bauen
-        run: bash mac/modus/build.sh
+      - name: Bauen (feste Signatur verlangt)
+        env:
+          MODUS_REQUIRE_SIGN: "1"
+        run: |
+          bash mac/modus/build.sh
+          codesign -d -r- mac/modus/build/Modus.app 2>&1 | grep designated | tee req1.txt
+          ! grep -q cdhash req1.txt
+      - name: Zweiter Build hat gleiche Signatur
+        env:
+          MODUS_REQUIRE_SIGN: "1"
+        run: |
+          bash mac/modus/build.sh
+          codesign -d -r- mac/modus/build/Modus.app 2>&1 | grep designated > req2.txt
+          diff req1.txt req2.txt && echo "Signatur stabil"
       - name: Zip
         run: cd mac/modus/build && ditto -c -k --keepParent Modus.app Modus.zip
       - uses: actions/upload-artifact@v4

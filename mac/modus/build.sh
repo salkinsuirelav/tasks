@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="0.2.4"
+VERSION="0.2.5"
 APP="build/Modus.app"
 ARCH="$(uname -m)"
 
@@ -45,6 +45,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-echo "→ Signiere (ad-hoc) …"
-codesign --force --sign - --identifier com.niklas.modus "$APP"
+# Feste lokale Signatur (Freigaben bleiben bei Updates), sonst ad-hoc.
+if [ "${MODUS_ADHOC:-0}" = "1" ]; then
+  codesign --force --sign - --identifier com.niklas.modus "$APP"
+else
+  bash sign.sh "$APP" || [ "${MODUS_REQUIRE_SIGN:-0}" != "1" ] || { echo "✗ Feste Signatur verlangt, aber fehlgeschlagen"; exit 1; }
+fi
 echo "✓ Fertig: $(pwd)/$APP"
