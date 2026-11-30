@@ -61,8 +61,27 @@ security unlock-keychain -p "$PW" "$KC" 2>/dev/null || adhoc "Schlüsselbund ges
 HASH="$(security find-certificate -c "$CN" -Z "$KC" 2>/dev/null | awk '/SHA-1/{print $NF; exit}')"
 [ -n "$HASH" ] || adhoc "Zertifikat nicht gefunden"
 
+try_sign() {
+  codesign --force --keychain "$KC" --sign "$HASH" --identifier com.niklas.modus "$APP" 2>"$DIR/last-error.txt"
+}
+
 echo "→ Signiere (fest: $CN) …"
-codesign --force --keychain "$KC" --sign "$HASH" --identifier com.niklas.modus "$APP" 2>"$DIR/last-error.txt" \
-  || adhoc "codesign: $(head -1 "$DIR/last-error.txt")"
+if ! try_sign; then
+  # codesign findet die Identität oft nur, wenn der Schlüsselbund in der Suchliste steht.
+  if ! security list-keychains -d user | grep -q "modus-signing"; then
+    CUR=()
+    while IFS= read -r k; do k="${k//\"/}"; k="${k#"${k%%[![:space:]]*}"}"; [ -n "$k" ] && CUR+=("$k"); done \
+      < <(security list-keychains -d user)
+    security list-keychains -d user -s "${CUR[@]}" "$KC"
+  fi
+  if ! try_sign; then
+    # Letzter Versuch: Zertifikat für Code-Signing vertrauen (macOS fragt evtl. einmal nach dem Passwort).
+    security add-trusted-cert -r trustRoot -p codeSign -k "$KC" "$DIR/cert.pem" 2>/dev/null || true
+    if ! try_sign; then
+      security find-identity -p codesigning "$KC" || true
+      adhoc "codesign: $(head -1 "$DIR/last-error.txt")"
+    fi
+  fi
+fi
 codesign --verify "$APP" 2>/dev/null || adhoc "Prüfung fehlgeschlagen"
 exit 0
