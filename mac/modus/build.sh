@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="0.2.5"
+VERSION="0.2.6"
 APP="build/Modus.app"
 ARCH="$(uname -m)"
 

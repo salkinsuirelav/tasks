@@ -27,32 +27,38 @@ struct SwitchItem: Identifiable {
 final class AppTracker {
     static let shared = AppTracker()
     private(set) var order: [pid_t] = []
+    /// Zeitpunkt der letzten Aktivierung pro App.
+    private(set) var lastActive: [pid_t: TimeInterval] = [:]
 
     func start() {
-        if let front = NSWorkspace.shared.frontmostApplication { order = [front.processIdentifier] }
+        if let front = NSWorkspace.shared.frontmostApplication { touch(front.processIdentifier) }
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             self?.touch(app.processIdentifier)
-            // Fokussiertes Fenster merken, sobald die App vorne ist.
+            // Fokussiertes Fenster merken, sobald die App vorne ist (zweiter Versuch für langsame Apps).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { WindowMRU.shared.touchFocused() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { WindowMRU.shared.touchFocused() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
             self?.order.removeAll { $0 == app.processIdentifier }
+            self?.lastActive[app.processIdentifier] = nil
         }
     }
 
     func touch(_ pid: pid_t) {
         order.removeAll { $0 == pid }
         order.insert(pid, at: 0)
+        lastActive[pid] = Date().timeIntervalSinceReferenceDate
     }
 
     func rank(_ pid: pid_t) -> Int { order.firstIndex(of: pid) ?? Int.max }
+    func time(_ pid: pid_t) -> TimeInterval { lastActive[pid] ?? 0 }
 }
 
 // MARK: - Fenster einsammeln (Bedienungshilfen-API, keine Bildschirmaufnahme nötig)
@@ -89,21 +95,43 @@ enum WindowCollector {
             }
         }
 
-        // Reihenfolge = zuletzt benutzt, pro Fenster:
-        // 1. von Modus gemerkte Fenster-Reihenfolge, 2. Stapelreihenfolge auf dem Bildschirm,
-        // 3. zuletzt aktive App. Apps ohne Fenster ans Ende.
+        // Reihenfolge = zuletzt benutzt. Jedes Element bekommt einen Zeitpunkt:
+        // - Fenster, die Modus fokussiert gesehen hat: dieser Zeitpunkt.
+        // - Wurde die App danach erneut aktiviert, ohne dass Modus das Fenster lesen konnte
+        //   (z. B. ATAS über CrossOver/Wine, langsame Apps, Apps ohne lesbare Fenster),
+        //   bekommt ihr vorderstes Fenster bzw. der App-Eintrag den Aktivierungszeitpunkt.
+        // Gleichstand: Stapelreihenfolge auf dem Bildschirm, dann zuletzt aktive App.
         let z = zOrder()
-        func key(_ it: SwitchItem) -> (Int, Int, Int, Int) {
-            (it.window == nil ? 1 : 0,
-             WindowMRU.shared.rank(it.windowID),
-             it.windowID.flatMap { z[$0] } ?? Int.max,
-             AppTracker.shared.rank(it.app.processIdentifier))
+        let mru = WindowMRU.shared
+        var newestWin: [pid_t: TimeInterval] = [:]
+        for it in items {
+            let pid = it.app.processIdentifier
+            newestWin[pid] = max(newestWin[pid] ?? 0, mru.time(it.windowID))
         }
-        items = items.enumerated().sorted { a, b in
-            let ka = key(a.element), kb = key(b.element)
-            return ka != kb ? ka < kb : a.offset < b.offset
-        }.map { $0.element }
-        return items
+        var seenApp: Set<pid_t> = []
+        var times: [TimeInterval] = []
+        for it in items {
+            let pid = it.app.processIdentifier
+            var t = mru.time(it.windowID)
+            if !seenApp.contains(pid) {
+                // Erstes (vorderstes) Element der App.
+                seenApp.insert(pid)
+                let appT = AppTracker.shared.time(pid)
+                if appT > (newestWin[pid] ?? 0) + 0.5 { t = max(t, appT) }
+            }
+            times.append(t)
+        }
+        func key(_ i: Int) -> (TimeInterval, Int, Int) {
+            let it = items[i]
+            return (-times[i],
+                    it.windowID.flatMap { z[$0] } ?? Int.max,
+                    AppTracker.shared.rank(it.app.processIdentifier))
+        }
+        let order = items.indices.sorted { a, b in
+            let ka = key(a), kb = key(b)
+            return ka != kb ? ka < kb : a < b
+        }
+        return order.map { items[$0] }
     }
 
     struct AXWin {
@@ -214,17 +242,18 @@ enum WindowCollector {
 /// Reihenfolge, in der Fenster zuletzt benutzt wurden (vorderstes zuerst).
 final class WindowMRU {
     static let shared = WindowMRU()
-    private(set) var order: [CGWindowID] = []
+    private var lastUsed: [CGWindowID: TimeInterval] = [:]
 
     func touch(_ id: CGWindowID) {
-        order.removeAll { $0 == id }
-        order.insert(id, at: 0)
-        if order.count > 400 { order.removeLast() }
+        lastUsed[id] = Date().timeIntervalSinceReferenceDate
+        if lastUsed.count > 500, let oldest = lastUsed.min(by: { $0.value < $1.value })?.key {
+            lastUsed[oldest] = nil
+        }
     }
 
-    func rank(_ id: CGWindowID?) -> Int {
-        guard let id, let i = order.firstIndex(of: id) else { return Int.max }
-        return i
+    func time(_ id: CGWindowID?) -> TimeInterval {
+        guard let id else { return 0 }
+        return lastUsed[id] ?? 0
     }
 
     /// Das gerade fokussierte Fenster der vordersten App als „zuletzt benutzt“ merken.
@@ -232,7 +261,7 @@ final class WindowMRU {
         guard let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         let el = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(el, 0.15)
+        AXUIElementSetMessagingTimeout(el, 0.4)
         guard let raw = WindowCollector.attr(el, kAXFocusedWindowAttribute),
               CFGetTypeID(raw) == AXUIElementGetTypeID(),
               let id = WindowCollector.windowID(raw as! AXUIElement) else { return }
