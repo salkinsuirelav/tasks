@@ -9,7 +9,7 @@ import * as S from './store.js';
 import { LIBRARY, GROUPS, matches, norm, kindOfName, KIND_LABEL } from './exercises.js';
 import * as N from './nutrition.js';
 
-const VERSION = '0.9.5';
+const VERSION = '0.9.3';
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -310,7 +310,7 @@ setInterval(() => { const c = document.querySelector('.wo-clock'); if (c) c.text
 const SPORTS = [
   ['gym', '🏋️', 'Gym'], ['fussball', '⚽', 'Fußball'], ['laufen', '🏃', 'Laufen'], ['rad', '🚴', 'Radfahren'],
   ['schwimmen', '🏊', 'Schwimmen'], ['tennis', '🎾', 'Tennis'], ['basketball', '🏀', 'Basketball'], ['wandern', '🥾', 'Wandern'],
-  ['spazieren', '🚶', 'Spazieren'], ['yoga', '🧘', 'Yoga'], ['kampfsport', '🥊', 'Kampfsport'], ['sex', '❤️', 'Sex'], ['sonst', '⭐', 'Sonstiges'],
+  ['spazieren', '🚶', 'Spazieren'], ['yoga', '🧘', 'Yoga'], ['kampfsport', '🥊', 'Kampfsport'], ['sonst', '⭐', 'Sonstiges'],
 ].map(([id, icon, name]) => ({ id, icon, name }));
 const sport = (id) => SPORTS.find((x) => x.id === id) || SPORTS[SPORTS.length - 1];
 const activitiesOf = (date) => S.all('gym_activities').filter((a) => a.date === date).sort((a, b) => (a.t || 0) - (b.t || 0));
@@ -323,9 +323,9 @@ function sportsOf(date) {
 const fmtMonth = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' });
 const addMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const mondayOf = (date) => addDays(date, -weekday(date));
-// Wochen in Folge mit mindestens einem Sport-Tag (Sex zählt nicht mit) (laufende Woche zählt, sobald sie einen hat)
+// Wochen in Folge mit mindestens einem Sport-Tag (laufende Woche zählt, sobald sie einen hat)
 function weekStreak() {
-  const hasSport = (monday) => { for (let i = 0; i < 7; i++) if (sportsOf(addDays(monday, i)).some((x) => x.type !== 'sex')) return true; return false; };
+  const hasSport = (monday) => { for (let i = 0; i < 7; i++) if (sportsOf(addDays(monday, i)).length) return true; return false; };
   let w = mondayOf(today()), n = 0;
   if (!hasSport(w)) w = addDays(w, -7);
   while (hasSport(w) && n < 520) { n++; w = addDays(w, -7); }
