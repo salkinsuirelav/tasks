@@ -9,7 +9,7 @@ import * as S from './store.js';
 import { LIBRARY, GROUPS, matches, norm, kindOfName, KIND_LABEL } from './exercises.js';
 import * as N from './nutrition.js';
 
-const VERSION = '0.9.3';
+const VERSION = '0.9.4';
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -310,7 +310,7 @@ setInterval(() => { const c = document.querySelector('.wo-clock'); if (c) c.text
 const SPORTS = [
   ['gym', '🏋️', 'Gym'], ['fussball', '⚽', 'Fußball'], ['laufen', '🏃', 'Laufen'], ['rad', '🚴', 'Radfahren'],
   ['schwimmen', '🏊', 'Schwimmen'], ['tennis', '🎾', 'Tennis'], ['basketball', '🏀', 'Basketball'], ['wandern', '🥾', 'Wandern'],
-  ['spazieren', '🚶', 'Spazieren'], ['yoga', '🧘', 'Yoga'], ['kampfsport', '🥊', 'Kampfsport'], ['sonst', '⭐', 'Sonstiges'],
+  ['spazieren', '🚶', 'Spazieren'], ['yoga', '🧘', 'Yoga'], ['kampfsport', '🥊', 'Kampfsport'], ['sex', '❤️', 'Sex'], ['sonst', '⭐', 'Sonstiges'],
 ].map(([id, icon, name]) => ({ id, icon, name }));
 const sport = (id) => SPORTS.find((x) => x.id === id) || SPORTS[SPORTS.length - 1];
 const activitiesOf = (date) => S.all('gym_activities').filter((a) => a.date === date).sort((a, b) => (a.t || 0) - (b.t || 0));
