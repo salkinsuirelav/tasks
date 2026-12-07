@@ -9,7 +9,7 @@ import * as S from './store.js';
 import { LIBRARY, GROUPS, matches, norm, kindOfName, KIND_LABEL } from './exercises.js';
 import * as N from './nutrition.js';
 
-const VERSION = '0.9.4';
+const VERSION = '0.9.5';
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -323,9 +323,9 @@ function sportsOf(date) {
 const fmtMonth = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' });
 const addMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const mondayOf = (date) => addDays(date, -weekday(date));
-// Wochen in Folge mit mindestens einem Sport-Tag (laufende Woche zählt, sobald sie einen hat)
+// Wochen in Folge mit mindestens einem Sport-Tag (Sex zählt nicht mit) (laufende Woche zählt, sobald sie einen hat)
 function weekStreak() {
-  const hasSport = (monday) => { for (let i = 0; i < 7; i++) if (sportsOf(addDays(monday, i)).length) return true; return false; };
+  const hasSport = (monday) => { for (let i = 0; i < 7; i++) if (sportsOf(addDays(monday, i)).some((x) => x.type !== 'sex')) return true; return false; };
   let w = mondayOf(today()), n = 0;
   if (!hasSport(w)) w = addDays(w, -7);
   while (hasSport(w) && n < 520) { n++; w = addDays(w, -7); }
